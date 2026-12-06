@@ -48,3 +48,19 @@ Nine primary resource URLs were opened for verification. Facts and qualification
 - The raw guide preview was truncated during Domain 5; new notes complete it transparently.
 - The bank has 60 unique questions; five mock forms reuse it. The proposed 300-item bank is unfinished.
 - GitHub CI/Pages status is separate from local tests and should be confirmed from the workflow run.
+
+## Warm light-theme update — 6 December 2026
+
+The update passes **7/7 content/scoring tests and 25/25 browser checks** locally. The original 18 browser checks remain, plus seven theme-specific checks:
+
+- Exact supplied color tokens, serif headings, no visible pure-white backgrounds across all routes, and the primary hover color.
+- Themed confirmation accessibility and cancellation with Escape.
+- Automated WCAG AA checks for active quizzes, choice explanations and flipped flashcards.
+- Identical dark-mode computed styles and screenshot pixels with the light stylesheet enabled versus disabled across 12 routes, including all five chapters.
+- Consistent layouts without horizontal overflow at 320, 390, 768 and 1440 pixels.
+- Mock discard cancellation/acceptance and exactly-once expiry while a confirmation is open.
+- The original browser-native confirmation presentation in dark mode.
+
+Warm overview, reading, quiz and confirmation screenshots were visually inspected on desktop; the phone overview was inspected as well. The original `src/styles.css`, handbook, question bank and scoring module are unchanged. The new stylesheet is entirely light-scoped. The one interaction adaptation is a themed native `<dialog>` in light mode, since browser-native `confirm()` cannot use site colors; keyboard cancellation, submit/discard/reset flows and deadline behavior are covered by regression checks.
+
+Small accent text uses the supplied `#A4462B` instead of decorative `#D97757` to meet 4.5:1 on all warm surfaces. Button text uses `#F7F5EF` on `#B65032` (4.61:1). Control outlines use `#6B6860` for non-text contrast; decorative borders use `#D6D0C4`. Automated accessibility checks and Chrome coverage retain the limits described above.

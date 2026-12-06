@@ -14,6 +14,14 @@ An independent, responsive study website for **Claude Certified Architect – Fo
 - Resumable timed mocks: the deadline continues when the tab is closed, with automatic submission after expiry.
 - Light/dark themes, keyboard controls, responsive mobile navigation and accessible form labels.
 
+## Warm light theme
+
+Light mode uses the supplied warm paper palette with serif headings and system sans-serif body text. `src/light-theme.css` scopes every rule to light mode, leaving the original dark stylesheet unchanged. Cards, inputs, quiz states, flashcards, diagrams, tables, code blocks and confirmation dialogs use shared tokens; no visible light-mode surface uses pure white.
+
+The `#D97757` accent is decorative. Small accent text and links use the supplied darker `#A4462B` for WCAG AA contrast across the warm surfaces. Buttons use `#B65032` with `#F7F5EF` text (4.61:1), and hover uses `#A4462B`. Input boundaries use the secondary-text token for sufficient non-text contrast; decorative borders retain `#D6D0C4`. Light confirmations use a keyboard-accessible native `<dialog>`; dark mode retains its original browser-native confirmations.
+
+The browser suite verifies exact palette values, no white surfaces, modal behavior, automated AA checks, 320/390/768/1440px layouts and dark-mode pixel/style equivalence with the light stylesheet disabled.
+
 ## Run locally
 
 Requires Node.js 22+ and Python 3 for the preview command.
@@ -63,7 +71,7 @@ Narration depends on browser speech support and installed English voices; no dow
 - `src/handbook.md`: editable theory source.
 - `src/content.js`: question bank, flashcards, labs, plan and resources.
 - `src/core.js`: calculator, scoring, mock construction and progress recovery.
-- `src/app.js`, `styles.css`, `index.html`: website interface.
+- `src/app.js`, `styles.css`, `light-theme.css`, `index.html`: website interface and scoped light palette.
 - `scripts/build.mjs`: Markdown compilation and static packaging.
 - `tests/`: content, logic and browser verification.
 - `.github/workflows/pages.yml`: validation and deployment.

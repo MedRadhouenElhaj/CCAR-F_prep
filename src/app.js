@@ -69,8 +69,34 @@ function save() {
 }
 function applyTheme() {
   document.body.dataset.theme = progress.theme;
+  $('meta[name="theme-color"]').content =
+    progress.theme === "dark" ? "#102b35" : "#f3f0e8";
   $("#theme").textContent =
     progress.theme === "dark" ? "Light mode" : "Dark mode";
+}
+// Browser-native confirmations cannot be recolored. Keep them unchanged in dark
+// mode; light mode uses an accessible native <dialog> with the study tokens.
+function requestConfirmation(message) {
+  if (progress.theme === "dark") return Promise.resolve(confirm(message));
+  return new Promise((resolve) => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "confirm-dialog";
+    dialog.setAttribute("aria-labelledby", "confirm-title");
+    dialog.setAttribute("aria-describedby", "confirm-description");
+    dialog.innerHTML = `<form method="dialog"><h2 id="confirm-title">Confirm action</h2><p id="confirm-description"></p><div class="actions"><button value="cancel" autofocus>Cancel</button><button value="confirm" class="primary">Confirm</button></div></form>`;
+    dialog.querySelector("p").textContent = message;
+    dialog.addEventListener(
+      "close",
+      () => {
+        const accepted = dialog.returnValue === "confirm";
+        dialog.remove();
+        resolve(accepted);
+      },
+      { once: true },
+    );
+    document.body.append(dialog);
+    dialog.showModal();
+  });
 }
 function title(kicker, heading, desc = "") {
   return `<div class="page-title"><span class="eyebrow">${kicker}</span><h1>${heading}</h1>${desc ? `<p class="lede">${desc}</p>` : ""}</div>`;
@@ -387,8 +413,10 @@ function bindPracticeHome() {
     review = null;
     render(false, true);
   });
-  on("#abandon", "click", () => {
-    if (confirm("Discard this unfinished mock and its answers?")) {
+  on("#abandon", "click", async () => {
+    if (
+      await requestConfirmation("Discard this unfinished mock and its answers?")
+    ) {
       progress.active = null;
       save();
       render(false);
@@ -397,7 +425,8 @@ function bindPracticeHome() {
 }
 let showActive = false,
   completed = null;
-function finishSession(automatic = false) {
+async function finishSession(automatic = false) {
+  if (automatic) $(".confirm-dialog")?.close("cancel");
   const s = automatic ? progress.active : currentSession();
   if (!s || (!automatic && review)) return;
   const qs = sessionQuestions(s),
@@ -405,11 +434,12 @@ function finishSession(automatic = false) {
   if (
     s.timed &&
     !automatic &&
-    !confirm(
+    !(await requestConfirmation(
       `Submit this mock? ${unanswered} unanswered question${unanswered === 1 ? "" : "s"} will score zero.`,
-    )
+    ))
   )
     return;
+  if (s.timed && progress.active !== s) return;
   const result = score(qs, s.answers);
   const record = {
     ...result,
@@ -620,9 +650,9 @@ function render(scroll = true, resume = false) {
         toggle("days", el.dataset.day);
       }),
   );
-  on("#reset", "click", () => {
+  on("#reset", "click", async () => {
     if (
-      confirm(
+      await requestConfirmation(
         "Reset all chapters, cards, labs, results and any active mock? Export first if you need a backup.",
       )
     ) {

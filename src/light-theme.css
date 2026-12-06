@@ -1,0 +1,252 @@
+/* Warm study palette. Every rule is light-scoped; the original dark theme is untouched. */
+body[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f0e8;
+  --panel: #f7f5ef;
+  --rail: #ebe7dd;
+  --soft: #e4dfd4;
+  --hover: #e9e5db;
+  --line: #d6d0c4;
+  --text: #292824;
+  --muted: #6b6860;
+  --accent: #d97757;
+  --primary: #b65032;
+  --primary-hover: #a4462b;
+  /* The decorative accent fails AA for small text. This supplied darker tone
+     meets 4.5:1 on every warm surface, including secondary/hover surfaces. */
+  --accent-ink: var(--primary-hover);
+  --control-border: var(--muted);
+  --heading-font:
+    "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --shadow: 0 6px 26px #29282408;
+}
+body[data-theme="light"] :is(h1, h2, h3, h4) {
+  font-family: var(--heading-font);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+body[data-theme="light"] :is(a, .eyebrow, .badge, .domain-icon, .correct-text) {
+  color: var(--accent-ink);
+}
+body[data-theme="light"] :focus-visible {
+  outline-color: var(--primary-hover);
+}
+body[data-theme="light"] button {
+  border-color: var(--control-border);
+}
+body[data-theme="light"] button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+  border-color: var(--primary-hover);
+}
+body[data-theme="light"] :is(.primary, .hero .primary) {
+  background: var(--primary);
+  color: var(--panel);
+  border-color: var(--primary);
+}
+body[data-theme="light"] :is(.primary, .hero .primary):hover:not(:disabled) {
+  background: var(--primary-hover);
+  color: var(--panel);
+  border-color: var(--primary-hover);
+}
+body[data-theme="light"] :is(input, select) {
+  border-color: var(--control-border);
+}
+body[data-theme="light"] input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+body[data-theme="light"] :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--primary);
+}
+body[data-theme="light"] #sidebar {
+  color: var(--text);
+  border-right: 1px solid var(--line);
+}
+body[data-theme="light"] .brand {
+  color: var(--text);
+}
+body[data-theme="light"] .brand-icon {
+  border-color: var(--control-border);
+}
+body[data-theme="light"] .brand-icon span {
+  color: var(--accent-ink);
+}
+body[data-theme="light"] :is(.brand-sub, .rail-label, .rail-bottom small) {
+  color: var(--muted);
+}
+body[data-theme="light"] nav a {
+  color: var(--text);
+}
+body[data-theme="light"] nav a.active {
+  background: var(--soft);
+  color: var(--accent-ink);
+}
+body[data-theme="light"] nav a:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+body[data-theme="light"] .rail-bottom .badge {
+  background: var(--soft);
+  color: var(--accent-ink);
+}
+body[data-theme="light"] .saved:before {
+  color: var(--accent-ink);
+}
+body[data-theme="light"] .hero {
+  background: var(--soft);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+body[data-theme="light"] .hero p {
+  color: var(--text);
+}
+body[data-theme="light"] .hero .eyebrow {
+  color: var(--accent-ink);
+}
+body[data-theme="light"] .hero .quiet {
+  background: var(--panel);
+  color: var(--text);
+  border-color: var(--control-border);
+}
+body[data-theme="light"] .hero .quiet:hover {
+  background: var(--hover);
+  border-color: var(--primary-hover);
+}
+body[data-theme="light"] .ring {
+  background: conic-gradient(var(--primary) var(--percent), var(--line) 0);
+}
+body[data-theme="light"] .ring-inner {
+  background: var(--soft);
+}
+body[data-theme="light"] .ring small {
+  color: var(--text);
+}
+body[data-theme="light"]
+  :is(
+    .tabs button.selected,
+    .chapter-nav a.active,
+    .question-grid button.answered
+  ) {
+  color: var(--accent-ink);
+  border-color: var(--primary-hover);
+}
+body[data-theme="light"]
+  :is(
+    .question-grid button.current,
+    .option.correct,
+    .option:has(input:checked)
+  ) {
+  border-color: var(--primary-hover);
+}
+body[data-theme="light"] .progress > span {
+  background: var(--primary);
+}
+body[data-theme="light"] pre {
+  background: var(--soft);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+body[data-theme="light"] .prose :is(p, li, td) code {
+  color: var(--text);
+}
+body[data-theme="light"] .flow-row > span {
+  background: var(--panel);
+}
+/* The recovered SVG keeps its original attributes for dark mode. */
+body[data-theme="light"] .prose svg [fill]:not([fill="none"]) {
+  fill: var(--soft);
+  fill-opacity: 1;
+}
+body[data-theme="light"] .prose svg [stroke] {
+  stroke: var(--muted);
+  opacity: 1;
+}
+body[data-theme="light"] .prose svg [stroke="#C47D58"] {
+  stroke: var(--primary);
+}
+body[data-theme="light"] .prose svg text {
+  fill: var(--text) !important;
+}
+body[data-theme="light"] .prose svg rect[fill="#C47D58"] {
+  fill: var(--hover);
+}
+body[data-theme="light"] #toast {
+  background: var(--soft);
+  color: var(--text);
+  border: 1px solid var(--control-border);
+}
+body[data-theme="light"] .modal {
+  background: #29282499;
+}
+body[data-theme="light"] :is(.flashcard, .option, details) {
+  background: var(--panel);
+}
+body[data-theme="light"] .flashcard.flipped,
+body[data-theme="light"] .option:has(input:checked) {
+  background: var(--soft);
+}
+body[data-theme="light"] :is(.flashcard:hover, .option:hover, summary:hover) {
+  background: var(--hover);
+  color: var(--text);
+}
+body[data-theme="light"] .option:has(input:checked) .explanation {
+  color: var(--text);
+}
+@media print {
+  body[data-theme="light"] {
+    background: var(--bg);
+    color: var(--text);
+  }
+  body[data-theme="light"] a {
+    color: var(--accent-ink);
+  }
+}
+/* Native form state is retained; only its paint is replaced in light mode. */
+body[data-theme="light"] :is(input[type="checkbox"], input[type="radio"]) {
+  appearance: none;
+  padding: 0;
+  background: var(--panel);
+  border: 1px solid var(--control-border);
+  border-radius: 3px;
+  position: relative;
+}
+body[data-theme="light"] input[type="radio"] {
+  border-radius: 50%;
+}
+body[data-theme="light"] input[type="radio"]:checked {
+  background: radial-gradient(circle, var(--primary) 0 42%, var(--panel) 46%);
+  border-color: var(--primary-hover);
+}
+body[data-theme="light"] input[type="checkbox"]:checked {
+  background-color: var(--primary);
+  border-color: var(--primary);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3 3 7-7' fill='none' stroke='%23F7F5EF' stroke-width='2'/%3E%3C/svg%3E");
+}
+body[data-theme="light"] option {
+  background: var(--panel);
+  color: var(--text);
+}
+body[data-theme="light"] .confirm-dialog {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  padding: 28px;
+  width: min(520px, calc(100% - 36px));
+  max-height: calc(100% - 36px);
+  box-shadow: var(--shadow);
+}
+body[data-theme="light"] .confirm-dialog::backdrop {
+  background: #29282499;
+}
+body[data-theme="light"] #sidebar nav a {
+  color: var(--text);
+}
+body[data-theme="light"] #sidebar nav a.active {
+  color: var(--accent-ink);
+}
+body[data-theme="light"] .day label {
+  font-family: var(--heading-font);
+  font-weight: 500;
+}

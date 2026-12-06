@@ -206,6 +206,7 @@ try {
       await page.locator("#previous").click();
       assert.equal(await page.locator("input:checked").count(), 1);
       await page.locator("#finish").click();
+      await page.locator('dialog button[value="confirm"]').click();
       await page.locator("#review-answers").waitFor();
       assert.equal(
         await page.evaluate(
@@ -391,6 +392,337 @@ try {
       });
     },
   );
+  await check(
+    "warm tokens, editorial headings and no pure-white light surfaces",
+    async () => {
+      await page.setViewportSize({ width: 1440, height: 1100 });
+      const expected = {
+        "--bg": "#f3f0e8",
+        "--panel": "#f7f5ef",
+        "--rail": "#ebe7dd",
+        "--soft": "#e4dfd4",
+        "--hover": "#e9e5db",
+        "--line": "#d6d0c4",
+        "--text": "#292824",
+        "--muted": "#6b6860",
+        "--accent": "#d97757",
+        "--primary": "#b65032",
+        "--primary-hover": "#a4462b",
+      };
+      for (const route of [
+        "overview",
+        "handbook/d1",
+        "handbook/d2",
+        "handbook/d3",
+        "handbook/d4",
+        "handbook/d5",
+        "practice",
+        "flashcards",
+        "labs",
+        "planner",
+        "calculator",
+        "resources",
+      ]) {
+        await goto(route);
+        assert.equal(
+          await page.locator("body").getAttribute("data-theme"),
+          "light",
+        );
+        const actual = await page.evaluate(
+          (keys) =>
+            Object.fromEntries(
+              keys.map((k) => [
+                k,
+                getComputedStyle(document.body).getPropertyValue(k).trim(),
+              ]),
+            ),
+          Object.keys(expected),
+        );
+        assert.deepEqual(actual, expected);
+        assert(
+          (
+            await page
+              .locator("h1")
+              .evaluate((el) => getComputedStyle(el).fontFamily)
+          ).includes("Georgia"),
+        );
+        const white = await page.evaluate(() =>
+          [...document.querySelectorAll("body *")]
+            .filter(
+              (el) =>
+                el.getClientRects().length &&
+                getComputedStyle(el).backgroundColor === "rgb(255, 255, 255)",
+            )
+            .map((el) => el.tagName + "." + el.className),
+        );
+        assert.deepEqual(white, [], route);
+      }
+      await goto("overview");
+      await page.locator(".hero .primary").hover();
+      assert.equal(
+        await page
+          .locator(".hero .primary")
+          .evaluate((el) => getComputedStyle(el).backgroundColor),
+        "rgb(164, 70, 43)",
+      );
+      assert.equal(
+        await page.locator('meta[name="theme-color"]').getAttribute("content"),
+        "#f3f0e8",
+      );
+    },
+  );
+  await check(
+    "themed confirmation cancels with Escape and remains accessible",
+    async () => {
+      await goto("planner");
+      const before = await page.evaluate(() =>
+        localStorage.getItem("ccarf-v1"),
+      );
+      await page.locator("#reset").click();
+      assert.equal(
+        await page
+          .locator("dialog")
+          .evaluate((el) => getComputedStyle(el).backgroundColor),
+        "rgb(247, 245, 239)",
+      );
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+        .analyze();
+      assert.equal(
+        results.violations.length,
+        0,
+        JSON.stringify(results.violations.map((v) => v.id)),
+      );
+      await page.keyboard.press("Escape");
+      await page.locator("dialog").waitFor({ state: "detached" });
+      assert.equal(await page.locator("dialog").count(), 0);
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem("ccarf-v1")),
+        before,
+      );
+    },
+  );
+  await check(
+    "active quiz and feedback meet automated WCAG AA checks",
+    async () => {
+      await goto("practice");
+      await page.locator("#start-practice").click();
+      await page.locator("input[name=answer]").first().check();
+      const checkAxe = async () => {
+        const r = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .analyze();
+        assert.equal(
+          r.violations.length,
+          0,
+          JSON.stringify(
+            r.violations.map((v) => ({
+              id: v.id,
+              nodes: v.nodes.map((n) => n.target),
+            })),
+          ),
+        );
+      };
+      await checkAxe();
+      await page.locator("#check-answer").click();
+      await checkAxe();
+      await goto("flashcards");
+      await page.locator("#flip").click();
+      await checkAxe();
+    },
+  );
+  await check(
+    "dark-mode pixels and component styles are identical with the light stylesheet disabled",
+    async () => {
+      await goto("overview");
+      await page.locator("#theme").click();
+      assert.equal(
+        await page.locator('meta[name="theme-color"]').getAttribute("content"),
+        "#102b35",
+      );
+      const fingerprint = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll("body *")]
+            .filter((el) => el.getClientRects().length)
+            .map((el) => {
+              const s = getComputedStyle(el);
+              return [
+                el.tagName,
+                el.className,
+                ...[
+                  "color",
+                  "backgroundColor",
+                  "fontFamily",
+                  "fontSize",
+                  "fontWeight",
+                  "lineHeight",
+                  "letterSpacing",
+                  "borderColor",
+                  "borderWidth",
+                  "boxShadow",
+                  "fill",
+                  "stroke",
+                  "padding",
+                  "margin",
+                  "borderRadius",
+                ].map((k) => s[k]),
+              ];
+            }),
+        );
+      for (const route of [
+        "overview",
+        "handbook/d1",
+        "handbook/d2",
+        "handbook/d3",
+        "handbook/d4",
+        "handbook/d5",
+        "practice",
+        "flashcards",
+        "labs",
+        "planner",
+        "calculator",
+        "resources",
+      ]) {
+        await goto(route);
+        await page.mouse.move(0, 0);
+        await page.evaluate(() => document.activeElement?.blur());
+        const withTheme = await fingerprint();
+        const pixels = await page.screenshot({ animations: "disabled" });
+        await page
+          .locator('link[href="./light-theme.css"]')
+          .evaluate((el) => (el.disabled = true));
+        assert.deepEqual(
+          await fingerprint(),
+          withTheme,
+          route + " styles changed",
+        );
+        assert(
+          (await page.screenshot({ animations: "disabled" })).equals(pixels),
+          route + " pixels changed",
+        );
+      }
+      await page.locator("#theme").click();
+    },
+  );
+  await check(
+    "warm desktop, tablet and narrow-phone layouts remain consistent",
+    async () => {
+      await mkdir("test-results", { recursive: true });
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: width < 768 ? 844 : 1100 });
+        for (const route of [
+          "overview",
+          "handbook/d1",
+          "handbook/d4",
+          "practice",
+          "flashcards",
+          "calculator",
+          "planner",
+        ]) {
+          await goto(route);
+          assert(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+            width + "px " + route + " overflows",
+          );
+        }
+        await goto("overview");
+        await page.evaluate(() => document.activeElement?.blur());
+        await page.screenshot({
+          path: `test-results/warm-${width}.png`,
+          fullPage: true,
+        });
+        if (width === 1440) {
+          await goto("handbook/d1");
+          await page.evaluate(() => document.activeElement?.blur());
+          await page.screenshot({
+            path: "test-results/warm-reading.png",
+            fullPage: true,
+          });
+          await goto("practice");
+          await page.locator("#start-practice").click();
+          await page.screenshot({
+            path: "test-results/warm-quiz.png",
+            fullPage: true,
+          });
+          await goto("planner");
+          await page.locator("#reset").click();
+          await page.screenshot({ path: "test-results/warm-dialog.png" });
+          await page.keyboard.press("Escape");
+        }
+      }
+    },
+  );
+  await check(
+    "mock discard cancellation and expiry while confirmation is open",
+    async () => {
+      await goto("practice");
+      await page.locator("#start-exam").click();
+      await page.locator("#exit-session").click();
+      await page.locator("#abandon").click();
+      await page.locator('dialog button[value="cancel"]').click();
+      assert(
+        await page.evaluate(
+          () => JSON.parse(localStorage.getItem("ccarf-v1")).active,
+        ),
+      );
+      await page.locator("#abandon").click();
+      await page.locator('dialog button[value="confirm"]').click();
+      await page.waitForFunction(
+        () => JSON.parse(localStorage.getItem("ccarf-v1")).active === null,
+      );
+      assert.equal(
+        await page.evaluate(
+          () => JSON.parse(localStorage.getItem("ccarf-v1")).active,
+        ),
+        null,
+      );
+      await page.clock.install();
+      await page.locator("#start-exam").click();
+      const before = await page.evaluate(
+        () => JSON.parse(localStorage.getItem("ccarf-v1")).history.length,
+      );
+      await page.locator("#finish").click();
+      await page.locator("dialog").waitFor();
+      await page.clock.fastForward(120 * 60 * 1000 + 1000);
+      await page.locator("dialog").waitFor({ state: "detached" });
+      await page.locator("#review-answers").waitFor();
+      assert.equal(
+        await page.evaluate(
+          () => JSON.parse(localStorage.getItem("ccarf-v1")).active,
+        ),
+        null,
+      );
+      assert.equal(
+        await page.evaluate(
+          () => JSON.parse(localStorage.getItem("ccarf-v1")).history.length,
+        ),
+        before + 1,
+      );
+      await page.clock.setSystemTime(new Date());
+    },
+  );
+  await check(
+    "dark-mode confirmations retain the original native presentation",
+    async () => {
+      await goto("planner");
+      await page.locator("#theme").click();
+      const dialog = page.waitForEvent("dialog");
+      await page.locator("#reset").click();
+      assert.equal((await dialog).type(), "confirm");
+      await page
+        .locator("#toast")
+        .filter({ hasText: "Progress reset." })
+        .waitFor();
+      assert.equal(
+        await page.locator("body").getAttribute("data-theme"),
+        "dark",
+      );
+      assert.equal(await page.locator(".confirm-dialog").count(), 0);
+      await page.locator("#theme").click();
+    },
+  );
   await check("invalid stored mock is discarded safely", async () => {
     await page.evaluate(() =>
       localStorage.setItem(
@@ -414,6 +746,7 @@ try {
   await check("reset clears saved state", async () => {
     await goto("planner");
     await page.locator("#reset").click();
+    await page.locator('dialog button[value="confirm"]').click();
     assert.equal(
       await page.evaluate(
         () => JSON.parse(localStorage.getItem("ccarf-v1")).read.length,

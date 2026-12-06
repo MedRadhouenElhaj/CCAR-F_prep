@@ -35,7 +35,13 @@ await writeFile(
     handbook: chunks,
   }),
 );
-for (const name of ["index.html", "styles.css", "app.js", "core.js"])
+for (const name of [
+  "index.html",
+  "styles.css",
+  "light-theme.css",
+  "app.js",
+  "core.js",
+])
   await copyFile(`src/${name}`, `dist/${name}`);
 await copyFile("src/handbook.md", "dist/handbook.md");
 await copyFile("src/cheatsheet.md", "dist/cheatsheet.md");
