@@ -1,0 +1,18 @@
+{
+  "name": "ccar-f-study-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "dev": "python3 -m http.server 4173 --directory dist"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.57.0",
+    "marked": "^17.0.1",
+    "prettier": "^3.10.2"
+  }
+}

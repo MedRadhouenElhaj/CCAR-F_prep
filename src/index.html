@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="An independent CCAR-F study studio: five-domain handbook, original practice questions, timed mock exams, flashcards and architecture labs."
+    />
+    <meta name="theme-color" content="#102b35" />
+    <title>CCAR-F · Study Studio</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <aside id="sidebar">
+      <a href="#overview" class="brand"
+        ><span class="brand-icon">C<span>F</span></span
+        ><span
+          >Architect<span class="brand-sub">STUDY STUDIO / CCAR-F</span></span
+        ></a
+      >
+      <div class="rail-label">YOUR WORKSPACE</div>
+      <nav aria-label="Main navigation" id="nav"></nav>
+      <div class="rail-bottom">
+        <span class="badge">INDEPENDENT STUDY KIT</span>
+        <p>Build understanding.<br />Practice the decisions.</p>
+        <small>Not affiliated with or endorsed by Anthropic.</small>
+      </div>
+    </aside>
+    <div class="shell">
+      <header>
+        <button
+          id="menu"
+          class="icon-button"
+          aria-label="Toggle navigation"
+          aria-expanded="false"
+        >
+          ☰</button
+        ><span id="breadcrumb">Your learning workspace</span>
+        <div class="header-right">
+          <span class="saved">Progress stays on this device</span
+          ><button id="theme" class="quiet" aria-label="Switch color theme">
+            Dark mode
+          </button>
+        </div>
+      </header>
+      <main id="main" tabindex="-1">
+        <p class="loading">Loading your study studio…</p>
+      </main>
+      <footer>
+        Independent preparation · Original mock questions · Sources checked 6
+        December 2026 <a href="#resources">Source notes</a>
+      </footer>
+    </div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <noscript
+      ><p>
+        This website needs JavaScript for practice and progress.
+        <a href="./handbook.md">Read the downloadable study handbook</a>.
+      </p></noscript
+    >
+  </body>
+</html>
