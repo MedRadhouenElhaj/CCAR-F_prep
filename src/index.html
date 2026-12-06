@@ -7,13 +7,14 @@
       name="description"
       content="An independent CCAR-F study studio: five-domain handbook, original practice questions, timed mock exams, flashcards and architecture labs."
     />
-    <meta name="theme-color" content="#f3f0e8" />
+    <meta name="theme-color" content="__THEME_LIGHT_BACKGROUND__" />
     <title>CCAR-F · Study Studio</title>
+    <!-- THEME_INIT -->
+    <link rel="stylesheet" href="./themes.css" />
     <link rel="stylesheet" href="./styles.css" />
-    <link rel="stylesheet" href="./light-theme.css" />
     <script type="module" src="./app.js"></script>
   </head>
-  <body data-theme="light">
+  <body>
     <a class="skip" href="#main">Skip to content</a>
     <aside id="sidebar">
       <a href="#overview" class="brand"
@@ -41,10 +42,15 @@
           ☰</button
         ><span id="breadcrumb">Your learning workspace</span>
         <div class="header-right">
-          <span class="saved">Progress stays on this device</span
-          ><button id="theme" class="quiet" aria-label="Switch color theme">
-            Dark mode
-          </button>
+          <span class="saved">Progress stays on this device</span>
+          <div class="theme-control">
+            <label for="theme">Theme</label
+            ><select id="theme" aria-label="Color theme">
+              <option value="system">System</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </div>
         </div>
       </header>
       <main id="main" tabindex="-1">

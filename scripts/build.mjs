@@ -1,5 +1,29 @@
 import { readFile, writeFile, mkdir, copyFile, rm } from "node:fs/promises";
 import { marked } from "marked";
+import hljs from "highlight.js/lib/core";
+import json from "highlight.js/lib/languages/json";
+import bash from "highlight.js/lib/languages/bash";
+import yaml from "highlight.js/lib/languages/yaml";
+import markdown from "highlight.js/lib/languages/markdown";
+import javascript from "highlight.js/lib/languages/javascript";
+import plaintext from "highlight.js/lib/languages/plaintext";
+for (const [name, language] of Object.entries({
+  json,
+  bash,
+  yaml,
+  markdown,
+  javascript,
+  plaintext,
+}))
+  hljs.registerLanguage(name, language);
+marked.use({
+  renderer: {
+    code({ text, lang }) {
+      const language = hljs.getLanguage(lang || "") ? lang : "plaintext";
+      return `<pre tabindex="0" aria-label="Code example"><code class="hljs language-${language}">${hljs.highlight(text, { language, ignoreIllegals: true }).value}</code></pre>\n`;
+    },
+  },
+});
 import {
   domains,
   questions,
@@ -35,14 +59,23 @@ await writeFile(
     handbook: chunks,
   }),
 );
-for (const name of [
-  "index.html",
-  "styles.css",
-  "light-theme.css",
-  "app.js",
-  "core.js",
-])
+for (const name of ["styles.css", "themes.css", "app.js", "core.js"])
   await copyFile(`src/${name}`, `dist/${name}`);
+const themeCSS = await readFile("src/themes.css", "utf8");
+const backgrounds = Object.fromEntries(
+  ["light", "dark"].map((theme, i) => [
+    theme,
+    themeCSS.match(/--bg:\s*(#[a-f0-9]+);/gi)[i].match(/#[a-f0-9]+/i)[0],
+  ]),
+);
+const themeInit = (await readFile("src/theme-init.js", "utf8")).replace(
+  "__THEME_BACKGROUNDS__",
+  JSON.stringify(backgrounds),
+);
+const index = (await readFile("src/index.html", "utf8"))
+  .replace("__THEME_LIGHT_BACKGROUND__", backgrounds.light)
+  .replace("<!-- THEME_INIT -->", `<script>${themeInit}</script>`);
+await writeFile("dist/index.html", index);
 await copyFile("src/handbook.md", "dist/handbook.md");
 await copyFile("src/cheatsheet.md", "dist/cheatsheet.md");
 await writeFile("dist/.nojekyll", "");

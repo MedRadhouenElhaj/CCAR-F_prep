@@ -68,16 +68,12 @@ function save() {
   }
 }
 function applyTheme() {
-  document.body.dataset.theme = progress.theme;
-  $('meta[name="theme-color"]').content =
-    progress.theme === "dark" ? "#102b35" : "#f3f0e8";
-  $("#theme").textContent =
-    progress.theme === "dark" ? "Light mode" : "Dark mode";
+  progress.theme = window.CCARTheme.preference;
+  document.body.dataset.theme = window.CCARTheme.resolved;
+  $("#theme").value = progress.theme;
 }
-// Browser-native confirmations cannot be recolored. Keep them unchanged in dark
-// mode; light mode uses an accessible native <dialog> with the study tokens.
+window.addEventListener("ccarf-theme-change", applyTheme);
 function requestConfirmation(message) {
-  if (progress.theme === "dark") return Promise.resolve(confirm(message));
   return new Promise((resolve) => {
     const dialog = document.createElement("dialog");
     dialog.className = "confirm-dialog";
@@ -94,8 +90,22 @@ function requestConfirmation(message) {
       },
       { once: true },
     );
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key !== "Tab") return;
+      const buttons = [...dialog.querySelectorAll("button:not([disabled])")];
+      const first = buttons[0],
+        last = buttons.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
     document.body.append(dialog);
     dialog.showModal();
+    dialog.querySelector("[autofocus]").focus();
   });
 }
 function title(kicker, heading, desc = "") {
@@ -138,7 +148,7 @@ function overview() {
     next =
       data.handbook.find((h) => !progress.read.includes(h.id)) ||
       data.handbook[0];
-  return `<section class="hero"><div><span class="eyebrow">YOUR PATH TO CLAUDE ARCHITECTURE</span><h1>Understand the system.<br>Make better decisions.</h1><p>A focused workspace for Claude Certified Architect – Foundations. Learn the patterns, test your judgment, and see what to study next.</p><div class="actions"><button class="primary" data-go="handbook/${next.id}">${progress.read.length ? "Continue studying" : "Start studying"}</button><button class="quiet" data-go="practice">Practice a scenario</button></div></div><div class="ring" style="--percent:${read}%"><div class="ring-inner"><strong>${read}%</strong><small>handbook completed</small></div></div></section>
+  return `<section class="hero"><div><span class="eyebrow">YOUR PATH TO CLAUDE ARCHITECTURE</span><h1>Understand the system.<br>Make better decisions.</h1><p>A focused workspace for Claude Certified Architect – Foundations. Learn the patterns, test your judgment, and see what to study next.</p><div class="actions"><button class="primary" data-go="handbook/${next.id}">${progress.read.length ? "Continue studying" : "Start studying"}</button><button class="quiet" data-go="practice">Practice a scenario</button></div></div><div class="ring" role="img" aria-label="${read}% handbook completed"><svg class="ring-chart" viewBox="0 0 148 148" aria-hidden="true"><circle class="ring-track" cx="74" cy="74" r="69"/><circle class="ring-value" cx="74" cy="74" r="69" pathLength="100" stroke-dasharray="${read} 100"/></svg><div class="ring-inner" aria-hidden="true"><strong>${read}%</strong><small>handbook completed</small></div></div></section>
 <section class="stats" aria-label="Study statistics"><div class="stat"><strong>${data.domains.length}</strong><span>exam domains</span></div><div class="stat"><strong>${data.questions.length}</strong><span>original practice questions</span></div><div class="stat"><strong>${data.cards.length}</strong><span>revision flashcards</span></div><div class="stat"><strong>${last ? last.percent + "%" : "—"}</strong><span>latest practice score</span></div></section>
 <div class="section-head"><h2>Your learning path</h2><a href="#planner">Open study plan</a></div><div class="grid">${data.domains.map((d, i) => `<article class="card domain-card"><div class="domain-top"><span class="domain-icon">${["◈", "⌘", "⌨", "≋", "⛨"][i]}</span><span class="weight">${d.weight}% of blueprint</span></div><h3>${d.short}</h3><p>${d.description}</p><div class="card-bottom"><span class="muted">${d.objectives.length} focus areas ${progress.read.includes("d" + d.id) ? "· ✓ Read" : ""}</span><a href="#handbook/d${d.id}">Study domain</a></div></article>`).join("")}<article class="card domain-card"><div class="domain-top"><span class="domain-icon">◎</span><span class="weight">120-minute rehearsal</span></div><h3>Put it into practice</h3><p>Connect the concepts with realistic scenarios, then take a timed mock with a domain breakdown.</p><div class="card-bottom"><span class="muted">6 architecture labs</span><a href="#practice">Explore practice</a></div></article></div>
 <div class="section-head"><h2>Know the exam</h2><a href="#resources">Verify official details</a></div><div class="grid two"><div class="card"><h3>60 items. 120 minutes.</h3><p class="small muted">The official guide specifies single- and multiple-response questions across four selected scenarios. Fee: $125 USD. Credential validity: 12 months. Passing score: 720 on a 100–1,000 scale.</p>${source("exam")}</div><div class="card"><span class="badge">UNOFFICIAL PREPARATION</span><h3 style="margin-top:15px">Practice for understanding</h3><p class="small muted">All questions here are original mock material. Five forms reuse the same 60-question bank. Practice percentages do not predict your official scaled score or guarantee a pass.</p><a href="#resources">Read content and source notes</a></div></div>`;
@@ -626,6 +636,9 @@ function render(scroll = true, resume = false) {
   $$(".prose table").forEach((t) => {
     const wrapper = document.createElement("div");
     wrapper.className = "table-wrap";
+    wrapper.tabIndex = 0;
+    wrapper.setAttribute("role", "region");
+    wrapper.setAttribute("aria-label", "Reference table");
     t.before(wrapper);
     wrapper.append(t);
   });
@@ -669,10 +682,9 @@ function render(scroll = true, resume = false) {
     $("#main").focus({ preventScroll: true });
   }
 }
-$("#theme").onclick = () => {
-  progress.theme = progress.theme === "light" ? "dark" : "light";
+$("#theme").onchange = (event) => {
+  window.CCARTheme.setPreference(event.target.value);
   save();
-  applyTheme();
 };
 $("#menu").onclick = () => {
   document.body.classList.toggle("menu-open");

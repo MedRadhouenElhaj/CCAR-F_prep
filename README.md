@@ -12,15 +12,19 @@ An independent, responsive study website for **Claude Certified Architect – Fo
 - Browser speech narration of each chapter, print styles and a downloadable handbook.
 - Local chapter/card/lab/day tracking, recent results, missed-question practice, JSON export and reset.
 - Resumable timed mocks: the deadline continues when the tab is closed, with automatic submission after expiry.
-- Light/dark themes, keyboard controls, responsive mobile navigation and accessible form labels.
+- Light/Dark/System preferences, keyboard controls, responsive mobile navigation and accessible form labels.
 
-## Warm light theme
+## Theme preferences and design system
 
-Light mode uses the supplied warm paper palette with serif headings and system sans-serif body text. `src/light-theme.css` scopes every rule to light mode, leaving the original dark stylesheet unchanged. Cards, inputs, quiz states, flashcards, diagrams, tables, code blocks and confirmation dialogs use shared tokens; no visible light-mode surface uses pure white.
+Choose **System**, **Light** or **Dark** in the header. New visitors default to the operating system appearance; System responds immediately when the OS changes. Explicit choices survive reloads. Existing saved Light/Dark choices are recognized without clearing study progress.
 
-The `#D97757` accent is decorative. Small accent text and links use the supplied darker `#A4462B` for WCAG AA contrast across the warm surfaces. Buttons use `#B65032` with `#F7F5EF` text (4.61:1), and hover uses `#A4462B`. Input boundaries use the secondary-text token for sufficient non-text contrast; decorative borders retain `#D6D0C4`. Light confirmations use a keyboard-accessible native `<dialog>`; dark mode retains its original browser-native confirmations.
+`src/themes.css` centralizes the dimmed ivory and warm charcoal palettes in semantic CSS tokens. `src/styles.css` shares typography, spacing, hierarchy and interactions across both appearances. Both use editorial serif headings, system sans-serif body text, flat surfaces and subtle dividers, with no pure black/white paint or gradients. Correct/incorrect quiz states have muted semantic backgrounds and explicit text labels; color is never the only signal. Architecture diagrams, SVG progress rings, code syntax, tables, flashcards, inputs and accessible confirmation dialogs all consume the same tokens.
 
-The browser suite verifies exact palette values, no white surfaces, modal behavior, automated AA checks, 320/390/768/1440px layouts and dark-mode pixel/style equivalence with the light stylesheet disabled.
+The theme bootstrap in `src/theme-init.js` is inlined before styles by the build. Its canvas and browser theme colors are generated from `themes.css`, so there is no separate hardcoded JS palette. It resolves the saved preference or OS appearance before first paint, independent of app/data loading. Preference is saved under `ccarf-theme`, with legacy `ccarf-v1.theme` as a migration fallback. Progress remains version 1 and includes the selected preference in JSON exports. Theme preferences update across tabs; study data itself is not synchronized.
+
+Small accent text uses contrast-safe roles: `#A4462B` in light mode and the supplied `#E08A6D` in dark mode. Primary buttons retain `#B65032` / ivory foreground in light mode and `#D97757` / `#141413` foreground in dark mode. Decorative borders use the specified border tokens; control boundaries use the muted text token for non-text contrast. Success, error, warning and information roles include subtle mixed backgrounds. Code highlighting is generated at build time with Highlight.js and adds no runtime download.
+
+The browser suite checks exact palette values, WCAG AA automation, keyboard focus/trapping, reduced motion, theme changes during active practice, migration of results and timed mocks, and initial appearance with the app script blocked. Both themes are exercised at 320/390/768/1440px with screenshots for reading, quizzes, flashcards and dialogs.
 
 ## Run locally
 
@@ -62,7 +66,7 @@ Sources were reviewed on **6 December 2026**. See [SOURCE_NOTES.md](SOURCE_NOTES
 
 ## Data and limitations
 
-Progress lives in this browser's local storage under `ccarf-v1`. There is no account, analytics, backend, cloud synchronization or import/restore UI. JSON export provides a readable backup for your records. Clearing browser data removes progress. Storage-disabled browsers can still study but cannot persist changes. Simultaneous tabs are not synchronized and can overwrite each other's progress; use one tab for a timed mock.
+Progress lives in this browser's local storage under `ccarf-v1`. There is no account, analytics, backend, cloud synchronization or import/restore UI. JSON export provides a readable backup for your records. Clearing browser data removes progress. Storage-disabled browsers can still study but cannot persist changes. Study progress in simultaneous tabs is not synchronized and can overwrite changes; use one tab for a timed mock.
 
 Narration depends on browser speech support and installed English voices; no downloadable audio files are included. The narration test verifies the control flow, not acoustic quality. Mock timing uses the device clock, so changing that clock affects the deadline. The 300-question expansion, independently authored full mock banks and professionally recorded audio remain future work.
 
@@ -71,7 +75,7 @@ Narration depends on browser speech support and installed English voices; no dow
 - `src/handbook.md`: editable theory source.
 - `src/content.js`: question bank, flashcards, labs, plan and resources.
 - `src/core.js`: calculator, scoring, mock construction and progress recovery.
-- `src/app.js`, `styles.css`, `light-theme.css`, `index.html`: website interface and scoped light palette.
+- `src/app.js`, `styles.css`, `themes.css`, `theme-init.js`, `index.html`: shared interface, semantic palettes and early preference initialization.
 - `scripts/build.mjs`: Markdown compilation and static packaging.
 - `tests/`: content, logic and browser verification.
 - `.github/workflows/pages.yml`: validation and deployment.

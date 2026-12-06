@@ -64,3 +64,22 @@ The update passes **7/7 content/scoring tests and 25/25 browser checks** locally
 Warm overview, reading, quiz and confirmation screenshots were visually inspected on desktop; the phone overview was inspected as well. The original `src/styles.css`, handbook, question bank and scoring module are unchanged. The new stylesheet is entirely light-scoped. The one interaction adaptation is a themed native `<dialog>` in light mode, since browser-native `confirm()` cannot use site colors; keyboard cancellation, submit/discard/reset flows and deadline behavior are covered by regression checks.
 
 Small accent text uses the supplied `#A4462B` instead of decorative `#D97757` to meet 4.5:1 on all warm surfaces. Button text uses `#F7F5EF` on `#B65032` (4.61:1). Control outlines use `#6B6860` for non-text contrast; decorative borders use `#D6D0C4`. Automated accessibility checks and Chrome coverage retain the limits described above.
+
+
+## Shared charcoal/ivory themes and System preference — 6 December 2026
+
+This revision supersedes the earlier requirement to leave the old blue dark mode unchanged. The charcoal dark palette and ivory light palette now share semantic colors, serif headings, spacing and interaction styles. The light-only stylesheet is replaced by `themes.css`; component styles and diagram attributes no longer contain hardcoded color values. Both themes use flat surfaces and no gradients. Highlight.js generates syntax spans at build time; a test verifies that every original code example is unchanged after removing markup.
+
+Local validation passes **11/11 logic/content tests and 29/29 browser checks**. In addition to existing study-flow regressions, this covers:
+
+- Exact provided dark and light tokens, absence of pure-black/white component backgrounds, and no gradients/hardcoded colors in component CSS.
+- AA foreground/background contrast for text, semantic code colors, buttons, input boundaries and progress fills; automated WCAG AA scans of every dark route and representative light routes, active quiz feedback, flipped cards and dialogs.
+- System as the new-user default, automatic OS appearance changes, explicit overrides, reload persistence and unchanged answers during theme changes.
+- Legacy Light/Dark preference migration with retained chapter/card/day/lab progress, results, active mock answers, question position and deadline.
+- Correct initial appearance with the main app module blocked, for both OS appearances and stored overrides; the bootstrap precedes all styles and sets canvas color before paint.
+- Both themes at 320, 390, 768 and 1440px across all routes, with active quizzes, flipped flashcards and modal controls.
+- Visible keyboard focus, reliable Tab wrapping and Escape cancellation, reduced-motion behavior, and exactly-once mock expiry while a confirmation is open.
+
+Desktop and phone dark-mode overview, quiz feedback, architecture diagrams and highlighted-code screenshots were visually inspected. The question bank, flashcard content, labs, plan and scoring rules remain unchanged. Handbook changes are limited to tokenized diagram presentation; text and code examples are preserved.
+
+Limits: automated scans plus Chrome visual/functional coverage are not a full Safari/Firefox or manual screen-reader audit. Disabled/cleared localStorage cannot persist a preference; System still initializes correctly and the existing saving warning remains available. Prior saved Light/Dark values are treated as deliberate legacy preferences because the old format cannot distinguish a default from an explicit choice.

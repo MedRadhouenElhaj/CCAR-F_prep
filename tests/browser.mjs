@@ -51,6 +51,7 @@ try {
   const context = await browser.newContext({
       viewport: { width: 1440, height: 1100 },
       reducedMotion: "reduce",
+      colorScheme: "light",
     }),
     page = await context.newPage(),
     errors = [];
@@ -106,11 +107,11 @@ try {
     await page.locator("#mark-read").click();
     await page.reload();
     await page.getByText("✓ Marked as read · Undo").waitFor();
-    await page.locator("#theme").click();
+    await page.locator("#theme").selectOption("dark");
     assert.equal(await page.locator("body").getAttribute("data-theme"), "dark");
     await page.reload();
     assert.equal(await page.locator("body").getAttribute("data-theme"), "dark");
-    await page.locator("#theme").click();
+    await page.locator("#theme").selectOption("light");
   });
   await check(
     "calculator computes and rejects negative, fractional and blank input",
@@ -331,7 +332,7 @@ try {
   );
   await check("dark mode accessibility", async () => {
     await goto("overview");
-    await page.locator("#theme").click();
+    await page.locator("#theme").selectOption("dark");
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
       .analyze();
@@ -345,7 +346,7 @@ try {
         })),
       ),
     );
-    await page.locator("#theme").click();
+    await page.locator("#theme").selectOption("light");
   });
   await mkdir("test-results", { recursive: true });
   await goto("overview");
@@ -532,43 +533,49 @@ try {
     },
   );
   await check(
-    "dark-mode pixels and component styles are identical with the light stylesheet disabled",
+    "dark palette, semantic feedback, diagrams and highlighted code",
     async () => {
       await goto("overview");
-      await page.locator("#theme").click();
+      await page.locator("#theme").selectOption("dark");
+      const expected = {
+        "--bg": "#141413",
+        "--panel": "#1e1e1c",
+        "--rail": "#191917",
+        "--elevated": "#262624",
+        "--soft": "#2d2d29",
+        "--hover": "#33332f",
+        "--line": "#3b3b36",
+        "--text": "#e8e6df",
+        "--secondary": "#b0aea5",
+        "--muted": "#96948b",
+        "--accent": "#d97757",
+        "--primary": "#d97757",
+        "--primary-hover": "#e08a6d",
+        "--primary-foreground": "#141413",
+        "--success": "#a3b18a",
+        "--danger": "#e28b82",
+        "--warning": "#d4b483",
+        "--info": "#8fb4d8",
+      };
+      assert.deepEqual(
+        await page.evaluate(
+          (keys) =>
+            Object.fromEntries(
+              keys.map((k) => [
+                k,
+                getComputedStyle(document.documentElement)
+                  .getPropertyValue(k)
+                  .trim(),
+              ]),
+            ),
+          Object.keys(expected),
+        ),
+        expected,
+      );
       assert.equal(
         await page.locator('meta[name="theme-color"]').getAttribute("content"),
-        "#102b35",
+        "#141413",
       );
-      const fingerprint = () =>
-        page.evaluate(() =>
-          [...document.querySelectorAll("body *")]
-            .filter((el) => el.getClientRects().length)
-            .map((el) => {
-              const s = getComputedStyle(el);
-              return [
-                el.tagName,
-                el.className,
-                ...[
-                  "color",
-                  "backgroundColor",
-                  "fontFamily",
-                  "fontSize",
-                  "fontWeight",
-                  "lineHeight",
-                  "letterSpacing",
-                  "borderColor",
-                  "borderWidth",
-                  "boxShadow",
-                  "fill",
-                  "stroke",
-                  "padding",
-                  "margin",
-                  "borderRadius",
-                ].map((k) => s[k]),
-              ];
-            }),
-        );
       for (const route of [
         "overview",
         "handbook/d1",
@@ -584,24 +591,70 @@ try {
         "resources",
       ]) {
         await goto(route);
-        await page.mouse.move(0, 0);
-        await page.evaluate(() => document.activeElement?.blur());
-        const withTheme = await fingerprint();
-        const pixels = await page.screenshot({ animations: "disabled" });
-        await page
-          .locator('link[href="./light-theme.css"]')
-          .evaluate((el) => (el.disabled = true));
-        assert.deepEqual(
-          await fingerprint(),
-          withTheme,
-          route + " styles changed",
-        );
         assert(
-          (await page.screenshot({ animations: "disabled" })).equals(pixels),
-          route + " pixels changed",
+          (
+            await page
+              .locator("h1")
+              .evaluate((el) => getComputedStyle(el).fontFamily)
+          ).includes("Georgia"),
+        );
+        const violations = await page.evaluate(() =>
+          [...document.querySelectorAll("body *")]
+            .filter(
+              (el) =>
+                el.getClientRects().length &&
+                ["rgb(0, 0, 0)", "rgb(255, 255, 255)"].includes(
+                  getComputedStyle(el).backgroundColor,
+                ),
+            )
+            .map((el) => el.tagName + "." + el.className),
+        );
+        assert.deepEqual(violations, [], route);
+        const results = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .analyze();
+        assert.equal(
+          results.violations.length,
+          0,
+          route +
+            JSON.stringify(
+              results.violations.map((v) => ({
+                id: v.id,
+                nodes: v.nodes.map((n) => n.target),
+              })),
+            ),
         );
       }
-      await page.locator("#theme").click();
+      await goto("handbook/d4");
+      assert((await page.locator(".hljs-attr").count()) > 0);
+      await goto("practice");
+      await page.locator("#start-practice").click();
+      await page.locator("input[name=answer]").nth(1).check();
+      await page.locator("#check-answer").click();
+      assert.equal(await page.locator(".option.correct").count(), 1);
+      assert.equal(await page.locator(".option.incorrect").count(), 1);
+      const successBg = await page
+        .locator(".option.correct")
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+      const errorBg = await page
+        .locator(".option.incorrect")
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+      assert.notEqual(successBg, errorBg);
+      assert(
+        (await page.locator(".option.correct").innerText()).includes(
+          "Correct choice.",
+        ),
+      );
+      const result = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+        .analyze();
+      assert.equal(
+        result.violations.length,
+        0,
+        JSON.stringify(result.violations.map((v) => v.id)),
+      );
+      await goto("overview");
+      await page.locator("#theme").selectOption("light");
     },
   );
   await check(
@@ -704,23 +757,348 @@ try {
     },
   );
   await check(
-    "dark-mode confirmations retain the original native presentation",
+    "dark confirmations use the elevated surface and retain keyboard cancellation",
     async () => {
       await goto("planner");
-      await page.locator("#theme").click();
-      const dialog = page.waitForEvent("dialog");
+      await page.locator("#theme").selectOption("dark");
       await page.locator("#reset").click();
-      assert.equal((await dialog).type(), "confirm");
-      await page
-        .locator("#toast")
-        .filter({ hasText: "Progress reset." })
-        .waitFor();
       assert.equal(
-        await page.locator("body").getAttribute("data-theme"),
-        "dark",
+        await page
+          .locator("dialog")
+          .evaluate((el) => getComputedStyle(el).backgroundColor),
+        "rgb(38, 38, 36)",
       );
-      assert.equal(await page.locator(".confirm-dialog").count(), 0);
-      await page.locator("#theme").click();
+      const result = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+        .analyze();
+      assert.equal(
+        result.violations.length,
+        0,
+        JSON.stringify(result.violations.map((v) => v.id)),
+      );
+      await page.keyboard.press("Escape");
+      await page.locator("dialog").waitFor({ state: "detached" });
+      await page.locator("#theme").selectOption("light");
+    },
+  );
+  await check(
+    "System is the default, follows OS changes and preserves active answers",
+    async () => {
+      const ctx = await browser.newContext({
+        colorScheme: "dark",
+        reducedMotion: "reduce",
+      });
+      try {
+        const p = await ctx.newPage();
+        await p.goto("http://127.0.0.1:4176/#practice");
+        await p.locator("#start-practice").waitFor();
+        assert.equal(await p.locator("#theme").inputValue(), "system");
+        assert.equal(
+          await p.locator("html").getAttribute("data-theme"),
+          "dark",
+        );
+        await p.locator("#start-practice").click();
+        await p.locator("input[name=answer]").first().check();
+        const question = await p.locator("#question-stem").innerText();
+        await p.emulateMedia({ colorScheme: "light" });
+        await p.waitForFunction(
+          () => document.documentElement.dataset.theme === "light",
+        );
+        assert.equal(await p.locator("input:checked").count(), 1);
+        assert.equal(await p.locator("#question-stem").innerText(), question);
+        await p.locator("#theme").selectOption("dark");
+        await p.emulateMedia({ colorScheme: "light" });
+        assert.equal(
+          await p.locator("html").getAttribute("data-theme"),
+          "dark",
+        );
+        assert.equal(
+          await p.evaluate(() => localStorage.getItem("ccarf-theme")),
+          "dark",
+        );
+        await p.reload();
+        assert.equal(await p.locator("#theme").inputValue(), "dark");
+        assert.equal(
+          await p.locator("html").getAttribute("data-theme"),
+          "dark",
+        );
+        await p.locator("#theme").selectOption("system");
+        await p.waitForFunction(
+          () => document.documentElement.dataset.theme === "light",
+        );
+        await p.emulateMedia({ colorScheme: "dark" });
+        await p.waitForFunction(
+          () => document.documentElement.dataset.theme === "dark",
+        );
+        assert.equal(
+          await p.evaluate(() => localStorage.getItem("ccarf-theme")),
+          "system",
+        );
+        await p.reload();
+        assert.equal(await p.locator("#theme").inputValue(), "system");
+        assert.equal(
+          await p.locator("html").getAttribute("data-theme"),
+          "dark",
+        );
+      } finally {
+        await ctx.close();
+      }
+    },
+  );
+  await check(
+    "legacy progress and theme migrate without losing mock state or results",
+    async () => {
+      const saved = {
+        version: 1,
+        theme: "light",
+        read: ["d1", "d3"],
+        known: ["q001-a"],
+        days: ["1"],
+        labs: ["0"],
+        history: [
+          {
+            name: "Saved result",
+            percent: 75,
+            correct: 3,
+            total: 4,
+            domains: [],
+            at: new Date().toISOString(),
+            missed: ["q002"],
+          },
+        ],
+        active: {
+          name: "Legacy mock",
+          timed: true,
+          ids: questions.map((q) => q.id),
+          answers: { q001: [0] },
+          checked: [],
+          index: 2,
+          deadline: Date.now() + 7200000,
+        },
+      };
+      const ctx = await browser.newContext({ colorScheme: "dark" });
+      try {
+        const p = await ctx.newPage();
+        await p.goto("http://127.0.0.1:4176/");
+        await p.locator("#theme").waitFor();
+        await p.evaluate((saved) => {
+          localStorage.removeItem("ccarf-theme");
+          localStorage.setItem("ccarf-v1", JSON.stringify(saved));
+        }, saved);
+        await p.reload();
+        assert.equal(await p.locator("#theme").inputValue(), "light");
+        assert.equal(
+          await p.locator("html").getAttribute("data-theme"),
+          "light",
+        );
+        await p.locator("#theme").selectOption("dark");
+        await p.reload();
+        const actual = await p.evaluate(() =>
+          JSON.parse(localStorage.getItem("ccarf-v1")),
+        );
+        assert.deepEqual(actual, { ...saved, theme: "dark" });
+        await p.goto("http://127.0.0.1:4176/#practice");
+        await p.locator("#resume").click();
+        assert(
+          (await p.locator(".question").innerText()).includes(
+            "Question 3 of 60",
+          ),
+        );
+        await p.locator("#previous").click();
+        await p.locator("#previous").click();
+        assert.equal(await p.locator("input:checked").count(), 1);
+      } finally {
+        await ctx.close();
+      }
+    },
+  );
+  await check(
+    "initial appearance is correct before app loading, with system or stored preference",
+    async () => {
+      for (const [os, pref, expected] of [
+        ["dark", null, "dark"],
+        ["light", "dark", "dark"],
+        ["dark", "light", "light"],
+        ["light", "system", "light"],
+      ]) {
+        const ctx = await browser.newContext({ colorScheme: os });
+        try {
+          await ctx.addInitScript((pref) => {
+            if (pref) localStorage.setItem("ccarf-theme", pref);
+            window.themePaints = [];
+            new MutationObserver(() => {
+              const t = document.documentElement?.dataset.theme;
+              if (t) window.themePaints.push(t);
+            }).observe(document, {
+              subtree: true,
+              attributes: true,
+              attributeFilter: ["data-theme"],
+            });
+          }, pref);
+          const p = await ctx.newPage();
+          await p.route("**/app.js", (route) => route.abort());
+          await p.goto("http://127.0.0.1:4176/", {
+            waitUntil: "domcontentloaded",
+          });
+          assert.equal(
+            await p.locator("html").getAttribute("data-theme"),
+            expected,
+          );
+          const bg =
+            expected === "dark" ? "rgb(20, 20, 19)" : "rgb(243, 240, 232)";
+          assert.equal(
+            await p
+              .locator("body")
+              .evaluate((el) => getComputedStyle(el).backgroundColor),
+            bg,
+          );
+          assert(
+            (await p.evaluate(() => window.themePaints)).every(
+              (t) => t === expected,
+            ),
+          );
+        } finally {
+          await ctx.close();
+        }
+      }
+    },
+  );
+  await check(
+    "reduced motion, visible focus and both-theme component layouts",
+    async () => {
+      await mkdir("test-results", { recursive: true });
+      for (const theme of ["light", "dark"]) {
+        for (const width of [320, 390, 768, 1440]) {
+          await page.setViewportSize({
+            width,
+            height: width < 768 ? 844 : 1100,
+          });
+          await goto("overview");
+          await page.locator("#theme").selectOption(theme);
+          for (const route of [
+            "overview",
+            "handbook/d1",
+            "handbook/d2",
+            "handbook/d3",
+            "handbook/d4",
+            "handbook/d5",
+            "practice",
+            "flashcards",
+            "labs",
+            "planner",
+            "calculator",
+            "resources",
+          ]) {
+            await goto(route);
+            assert(
+              await page.evaluate(
+                () => document.documentElement.scrollWidth <= innerWidth,
+              ),
+              theme + " " + width + " " + route,
+            );
+          }
+          await goto("overview");
+          await page.evaluate(() => document.activeElement?.blur());
+          await page.screenshot({
+            path: `test-results/${theme}-${width}.png`,
+            fullPage: true,
+          });
+          await goto("practice");
+          await page.locator("#start-practice").click();
+          await page.locator("input[name=answer]").nth(1).check();
+          await page.locator("#check-answer").click();
+          assert(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+            "active quiz " + theme + " " + width,
+          );
+          await page.screenshot({
+            path: `test-results/${theme}-quiz-${width}.png`,
+            fullPage: true,
+          });
+          await goto("flashcards");
+          await page.locator("#flip").click();
+          assert(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          );
+          await page.screenshot({
+            path: `test-results/${theme}-cards-${width}.png`,
+            fullPage: true,
+          });
+          await goto("planner");
+          await page.locator("#reset").click();
+          await page.locator("dialog").waitFor();
+          assert(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          );
+          assert.equal(
+            await page
+              .locator("dialog button")
+              .first()
+              .evaluate((el) => el === document.activeElement),
+            true,
+          );
+          await page.keyboard.press("Tab");
+          assert.equal(
+            await page
+              .locator('dialog button[value="confirm"]')
+              .evaluate((el) => el === document.activeElement),
+            true,
+          );
+          await page.keyboard.press("Tab");
+          assert.equal(
+            await page
+              .locator('dialog button[value="cancel"]')
+              .evaluate((el) => el === document.activeElement),
+            true,
+          );
+          await page.screenshot({
+            path: `test-results/${theme}-dialog-${width}.png`,
+          });
+          await page.keyboard.press("Escape");
+          await page.locator("dialog").waitFor({ state: "detached" });
+          if (width === 1440) {
+            await goto("handbook/d1");
+            await page.evaluate(() => document.activeElement?.blur());
+            await page.screenshot({
+              path: `test-results/${theme}-reading.png`,
+              fullPage: true,
+            });
+            await goto("handbook/d4");
+            await page.screenshot({
+              path: `test-results/${theme}-code.png`,
+              fullPage: true,
+            });
+          }
+        }
+        await goto("overview");
+        await page.locator("#theme").focus();
+        assert.notEqual(
+          await page
+            .locator("#theme")
+            .evaluate((el) => getComputedStyle(el).outlineStyle),
+          "none",
+        );
+        assert.equal(
+          await page
+            .locator(".card")
+            .first()
+            .evaluate((el) => getComputedStyle(el).animationName),
+          "none",
+        );
+        assert.equal(
+          await page
+            .locator("#theme")
+            .evaluate((el) => getComputedStyle(el).transitionDuration),
+          "0s",
+        );
+      }
+      await page.locator("#theme").selectOption("light");
     },
   );
   await check("invalid stored mock is discarded safely", async () => {

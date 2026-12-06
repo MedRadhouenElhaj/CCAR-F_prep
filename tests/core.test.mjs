@@ -151,3 +151,112 @@ test("built handbook contains exactly five complete chapters, tables and five di
   assert(html.includes("allowed-tools"));
   assert(html.includes("Semantic validation"));
 });
+
+test("theme migration preserves legacy choices and all saved study progress", () => {
+  assert.equal(freshProgress().theme, "system");
+  for (const theme of ["light", "dark", "system"]) {
+    const saved = {
+      ...freshProgress(),
+      theme,
+      read: ["d1"],
+      known: ["q001-a"],
+      days: ["1"],
+      labs: ["0"],
+      history: [{ percent: 75, domains: [], name: "Saved result" }],
+      active: {
+        ids: ["q001"],
+        answers: { q001: [0] },
+        index: 0,
+        deadline: 9999999999999,
+      },
+    };
+    assert.deepEqual(
+      loadProgress({ getItem: () => JSON.stringify(saved) }),
+      saved,
+    );
+  }
+  assert.equal(
+    loadProgress({
+      getItem: () => JSON.stringify({ version: 1, theme: "invalid" }),
+    }).theme,
+    "system",
+  );
+});
+test("theme tokens meet AA text and control contrast for their actual surfaces", async () => {
+  const css = await readFile("src/themes.css", "utf8");
+  const [light, dark] = css.split(':root[data-theme="dark"]');
+  const tokens = (text) =>
+    Object.fromEntries(
+      [...text.matchAll(/--([\w-]+):\s*(#[a-f\d]{6});/g)].map((m) => [
+        m[1],
+        m[2],
+      ]),
+    );
+  const luminance = (hex) => {
+    const c = [1, 3, 5]
+      .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+  };
+  const contrast = (a, b) => {
+    const x = luminance(a),
+      y = luminance(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  for (const palette of [tokens(light), tokens(dark)]) {
+    for (const [fg, bg] of [
+      ["text", "panel"],
+      ["secondary", "panel"],
+      ["muted", "rail"],
+      ["accent-ink", "soft"],
+      ["accent-ink", "hover"],
+      ["primary-foreground", "primary"],
+      ["primary-foreground", "primary-hover"],
+      ["syntax-comment", "soft"],
+      ["success", "soft"],
+      ["danger", "soft"],
+      ["warning", "soft"],
+      ["info", "soft"],
+    ])
+      assert(
+        contrast(palette[fg], palette[bg]) >= 4.5,
+        `${fg}/${bg} is below AA`,
+      );
+    assert(contrast(palette["control-border"], palette["panel"]) >= 3);
+    assert(contrast(palette["primary"], palette["line"]) >= 3);
+  }
+});
+test("component styles have no hardcoded colors or gradients, and bootstrap precedes CSS", async () => {
+  const css = await readFile("src/styles.css", "utf8");
+  assert(!/#(?:[\da-f]{6}|[\da-f]{3})\b/i.test(css));
+  assert(!/gradient\(/.test(css));
+  assert(!/:\s*(white|black)\s*[;}]/.test(css));
+  const index = await readFile("dist/index.html", "utf8");
+  assert(index.indexOf("window.CCARTheme") < index.indexOf('rel="stylesheet"'));
+  assert(!index.includes("__THEME_BACKGROUNDS__"));
+});
+test("syntax highlighting preserves every original code example", async () => {
+  const { marked } = await import("marked");
+  const source = await readFile("src/handbook.md", "utf8");
+  const original = marked
+    .lexer(source)
+    .filter((t) => t.type === "code")
+    .map((t) => t.text);
+  const data = JSON.parse(await readFile("dist/data.json", "utf8"));
+  const highlighted = [
+    ...data.handbook
+      .map((h) => h.html)
+      .join("")
+      .matchAll(/<pre[^>]*><code[^>]*>([\s\S]*?)<\/code><\/pre>/g),
+  ].map((m) =>
+    m[1]
+      .replace(/<\/?span[^>]*>/g, "")
+      .replace(/&quot;/g, '"')
+      .replace(/&#x27;|&#39;/g, "'")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&"),
+  );
+  assert(original.length > 5);
+  assert.deepEqual(highlighted, original);
+});

@@ -74,7 +74,7 @@ export function freshProgress() {
     labs: [],
     history: [],
     active: null,
-    theme: "light",
+    theme: "system",
   };
 }
 export function loadProgress(storage) {
@@ -91,7 +91,7 @@ export function loadProgress(storage) {
           (h) => h && Number.isFinite(h.percent) && Array.isArray(h.domains),
         )
         .slice(-20);
-    if (["light", "dark"].includes(p.theme)) f.theme = p.theme;
+    if (["light", "dark", "system"].includes(p.theme)) f.theme = p.theme;
     if (
       p.active &&
       Array.isArray(p.active.ids) &&

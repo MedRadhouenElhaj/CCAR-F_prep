@@ -1,0 +1,71 @@
+/* All theme colors live here. Components consume semantic roles only. */
+:root {
+  color-scheme: light;
+  --heading-font:
+    "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --bg: #f3f0e8;
+  --panel: #f7f5ef;
+  --rail: #ebe7dd;
+  --elevated: #f7f5ef;
+  --soft: #e4dfd4;
+  --hover: #e9e5db;
+  --line: #d6d0c4;
+  --text: #292824;
+  --secondary: #6b6860;
+  --muted: #6b6860;
+  --accent: #d97757;
+  --primary: #b65032;
+  --primary-hover: #a4462b;
+  --primary-foreground: #f7f5ef;
+  --accent-ink: #a4462b;
+  --control-border: #6b6860;
+  --success: #4f6235;
+  --danger: #a4462b;
+  --warning: #765b2c;
+  --info: #3d6385;
+  --syntax-comment: #635f57;
+  --backdrop: #29282499;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%236B6860' stroke-width='1.5'/%3E%3C/svg%3E");
+  --shadow: none;
+  --success-bg: color-mix(in srgb, var(--success) 10%, var(--panel));
+  --danger-bg: color-mix(in srgb, var(--danger) 10%, var(--panel));
+  --warning-bg: color-mix(in srgb, var(--warning) 10%, var(--panel));
+  --info-bg: color-mix(in srgb, var(--info) 8%, var(--panel));
+  --focus: var(--accent-ink);
+  --code-bg: var(--soft);
+  --syntax-keyword: var(--accent-ink);
+  --syntax-string: var(--success);
+  --syntax-number: var(--warning);
+  --syntax-property: var(--info);
+  --diagram-surface: var(--soft);
+  --diagram-border: var(--muted);
+  --diagram-accent: var(--primary);
+  --diagram-accent-bg: var(--hover);
+  --progress-fill: var(--primary);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141413;
+  --panel: #1e1e1c;
+  --rail: #191917;
+  --elevated: #262624;
+  --soft: #2d2d29;
+  --hover: #33332f;
+  --line: #3b3b36;
+  --text: #e8e6df;
+  --secondary: #b0aea5;
+  --muted: #96948b;
+  --accent: #d97757;
+  --primary: #d97757;
+  --primary-hover: #e08a6d;
+  --primary-foreground: #141413;
+  --accent-ink: #e08a6d;
+  --control-border: #96948b;
+  --success: #a3b18a;
+  --danger: #e28b82;
+  --warning: #d4b483;
+  --info: #8fb4d8;
+  --syntax-comment: #96948b;
+  --backdrop: #141413b3;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23B0AEA5' stroke-width='1.5'/%3E%3C/svg%3E");
+}
