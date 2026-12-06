@@ -142,7 +142,7 @@ test("built handbook contains exactly five complete chapters, tables and five di
     5,
   );
   assert(!html.includes("Input value unavailable"));
-  assert(!html.includes("cite"));
+  assert(!html.includes(""));
   assert(!html.includes("less effec"));
   for (const h of data.handbook) {
     assert(h.html.length > 3000);

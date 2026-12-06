@@ -352,7 +352,7 @@ A production pipeline should separate model analysis from deterministic validati
 
 Avoid trusting an AI review as the sole authority for merging production code. Combine it with compiler checks, tests, security tooling and appropriate human review.
 
-Official reference: urlClaude Code documentationhttps://code.claude.com/docs/en/overview. 
+Official reference: [Claude Code documentation](https://code.claude.com/docs/en/overview).
 
 ---
 
@@ -444,7 +444,7 @@ Does the result make sense and match the original document?
 
 A schema can guarantee that `total` is a number. It cannot guarantee that the number is correct.
 
-The modern Claude API supports JSON output through `output_config.format` and strict tool arguments through `strict: true`. 
+The modern Claude API supports JSON output through `output_config.format` and strict tool arguments through `strict: true`.
 
 ### 5.5 Handling missing information
 
