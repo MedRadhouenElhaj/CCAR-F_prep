@@ -65,7 +65,6 @@ Warm overview, reading, quiz and confirmation screenshots were visually inspecte
 
 Small accent text uses the supplied `#A4462B` instead of decorative `#D97757` to meet 4.5:1 on all warm surfaces. Button text uses `#F7F5EF` on `#B65032` (4.61:1). Control outlines use `#6B6860` for non-text contrast; decorative borders use `#D6D0C4`. Automated accessibility checks and Chrome coverage retain the limits described above.
 
-
 ## Shared charcoal/ivory themes and System preference — 6 December 2026
 
 This revision supersedes the earlier requirement to leave the old blue dark mode unchanged. The charcoal dark palette and ivory light palette now share semantic colors, serif headings, spacing and interaction styles. The light-only stylesheet is replaced by `themes.css`; component styles and diagram attributes no longer contain hardcoded color values. Both themes use flat surfaces and no gradients. Highlight.js generates syntax spans at build time; a test verifies that every original code example is unchanged after removing markup.
@@ -83,3 +82,26 @@ Local validation passes **11/11 logic/content tests and 29/29 browser checks**. 
 Desktop and phone dark-mode overview, quiz feedback, architecture diagrams and highlighted-code screenshots were visually inspected. The question bank, flashcard content, labs, plan and scoring rules remain unchanged. Handbook changes are limited to tokenized diagram presentation; text and code examples are preserved.
 
 Limits: automated scans plus Chrome visual/functional coverage are not a full Safari/Firefox or manual screen-reader audit. Disabled/cleared localStorage cannot persist a preference; System still initializes correctly and the existing saving warning remains available. Prior saved Light/Dark values are treated as deliberate legacy preferences because the old format cannot distinguish a default from an explicit choice.
+
+## Full preparation course — 6 December 2026
+
+This expansion preserves the preceding handbook, foundation bank, original 100 cards, progress IDs and theme system. It adds 30 objective lessons, an orientation module, 139 consolidated requirement walkthroughs/mappings, 90 embedded checks, 300 independent exam items, 60 cards and six downloadable runnable labs. Coverage mappings are editorial consolidations, not an official bullet count. Every objective has at least seven new mock questions; all requirements have concrete teaching notes and targeted question mappings.
+
+### Content and offline lab validation
+
+- Root build and **19/19 unit/content tests**: lesson structure and substantive length, 90 unique checks, retained cards, question allocation, disjoint forms/scenario groups, four options/keys/references, all 139 mappings, separate storage recovery, exact objective scoring and ZIP contents.
+- Pinned TypeScript lab package: typecheck and **40/40 offline tests**, including all six worked demonstrations and intentional starter TODO failures. The tests block fetch for demonstration runs and exercise real local MCP client/server transport, semantic validation, gates, retries, provenance, independent review and live credential guards.
+- Extracted the published ZIP into a separate temporary directory, performed `npm ci`, then repeated its typecheck and all 40 tests successfully. Includes `.env.example`, fixture `.claude` instructions/rules and MCP configuration; excludes dependencies, local environment files and operating-system metadata.
+- Editorial and similarity review details: `reference/question-review.md`. All 44,850 pairs were compared for overlapping stem wording. This does not establish psychometric validity or eliminate every possible ambiguity.
+
+### Browser regression checks
+
+The existing **29/29** browser regressions remain in the suite. A separate course suite adds **13 checks** covering lazy downloads, every lesson link, search, separate read/check state, retakes, 139 deep-linked mappings, flags/answer/deadline persistence, perfect-score exact matching, objective results, historical review, exactly-once expiry, bank-load failure/retry, coexisting legacy progress/unfinished attempt, objective multiple-response practice, combined export/reset and missing-lesson recovery.
+
+Both themes are exercised at **320, 390, 768 and 1440px**. The course suite checks overflow on curriculum, reading, coverage, labs and resource pages at all four widths; automated WCAG 2 A/AA and 2.1 AA scans run on those pages at phone and desktop sizes. Existing regressions cover active quizzes, correct/incorrect explanations, flashcards, calculator, System theme, initial flashing prevention, focus trapping and reduced motion. Screenshots are saved to the CI browser-checks artifact. Local Chrome runs report no uncaught application errors or requests to the Anthropic API.
+
+### Publication and limitations
+
+CI repeats fixture tests on **Node.js 22**; local verification uses Node.js 26 and installed Chrome. Live API/Agent SDK examples are typechecked but intentionally not executed; no paid provider calls were made. External mock access claims were rechecked without registering, submitting email, paying or copying banks; the direct Claude Architects track page was unreadable through the extractor, while its index remained accessible. See `SOURCE_NOTES.md`.
+
+Automated accessibility and Chrome layout checks are not a full Safari/Firefox or assistive-technology audit. Neither course completeness nor raw mock scores guarantee certification. Official samples remain linked and clearly distinct from all original mock/check content. No account/backend/cloud synchronization or service-worker offline installation is added.

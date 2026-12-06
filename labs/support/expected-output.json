@@ -1,0 +1,10 @@
+{
+  "receipt": {
+    "operationId": "refund-1",
+    "amountCents": 12000,
+    "status": "succeeded"
+  },
+  "reused": true,
+  "ledgerEntries": 1,
+  "unknownTimeout": "reconcile-before-retry"
+}

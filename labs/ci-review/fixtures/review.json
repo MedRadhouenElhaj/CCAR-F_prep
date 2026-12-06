@@ -1,0 +1,28 @@
+{
+  "requirements": [
+    "Missing invoice amounts must be reviewed, not interpreted as zero.",
+    "Invoices in different currencies cannot be added."
+  ],
+  "groundTruth": ["null-total", "currency-mismatch"],
+  "diff": "- return amount;\n+ return amount ?? 0;",
+  "findings": [
+    {
+      "id": "null-total",
+      "file": "invoice.ts",
+      "line": 12,
+      "severity": "high",
+      "category": "bug",
+      "evidence": "The fixture has a null amount, but the code adds it as zero.",
+      "correction": "Reject missing amounts or route the document to review."
+    },
+    {
+      "id": "short-name",
+      "file": "invoice.ts",
+      "line": 3,
+      "severity": "low",
+      "category": "style",
+      "evidence": "The local variable name could be more descriptive.",
+      "correction": "Leave this convention to the team's style tooling."
+    }
+  ]
+}

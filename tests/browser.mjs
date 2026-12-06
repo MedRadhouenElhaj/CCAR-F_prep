@@ -61,6 +61,7 @@ try {
   const goto = async (route) => {
     await page.goto("http://127.0.0.1:4176/?visit=" + visit++ + "#" + route);
     await page.locator("#nav a").first().waitFor({ state: "attached" });
+    await page.locator("#main h1").first().waitFor();
   };
   await check(
     "desktop overview, all eight routes and no horizontal overflow",
@@ -260,9 +261,10 @@ try {
     "six lab solutions, lab and planner persistence, JSON export",
     async () => {
       await goto("labs");
-      assert.equal(await page.locator("details").count(), 6);
+      assert.equal(await page.locator("[data-lab]").count(), 6);
+      assert.equal(await page.locator("details").count(), 12);
       await page.locator("summary").first().click();
-      assert(await page.locator("details[open] p").innerText());
+      assert(await page.locator("details[open] p").first().innerText());
       await page.locator('[data-lab="0"]').click();
       await goto("planner");
       await page.locator("#day0").check();

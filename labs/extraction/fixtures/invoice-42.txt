@@ -1,0 +1,6 @@
+Invoice INV-42
+Currency EUR
+Subtotal 100.00
+Tax 20.00
+Total 120.00
+No purchase order is printed on this invoice.

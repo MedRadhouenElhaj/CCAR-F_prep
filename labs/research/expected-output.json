@@ -1,0 +1,7 @@
+{
+  "claimStatus": "contested",
+  "sources": 2,
+  "gapWorkers": ["restricted"],
+  "complete": false,
+  "nextOwner": "coordinator"
+}

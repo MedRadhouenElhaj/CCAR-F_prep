@@ -1,0 +1,20 @@
+{
+  "tools": ["lookup_document"],
+  "resources": ["docs://catalog"],
+  "document": {
+    "found": true,
+    "document": {
+      "id": "design-1",
+      "title": "Order state machine",
+      "visibility": "public",
+      "body": "Order writes require idempotency keys.",
+      "source": "docs://design-1"
+    }
+  },
+  "permissionError": {
+    "category": "permission",
+    "retryable": false,
+    "code": "ACCESS_DENIED",
+    "message": "The catalog does not grant access to restricted documents."
+  }
+}

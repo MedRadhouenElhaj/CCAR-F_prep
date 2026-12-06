@@ -1,0 +1,12 @@
+[
+  {
+    "path": ".claude/rules/testing.md",
+    "patterns": ["**/*Tests.swift", "**/*.test.ts"],
+    "instructions": ["Test failure paths."]
+  },
+  {
+    "path": ".claude/rules/api.md",
+    "patterns": ["api/**"],
+    "instructions": ["Validate inputs."]
+  }
+]

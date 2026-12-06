@@ -1355,3 +1355,45 @@ summary:hover {
     min-width: 0;
   }
 }
+.course-callout {
+  margin-bottom: 26px;
+}
+.course-callout h2 {
+  margin-top: 14px;
+}
+.course-domain {
+  margin-top: 32px;
+}
+.lesson-card h3 {
+  margin-top: 15px;
+}
+.lesson-card p {
+  margin-bottom: 16px;
+}
+.course-reading {
+  margin-top: 24px;
+}
+.lesson-checks {
+  margin-top: 26px;
+}
+.lesson-check {
+  margin: 26px 0;
+}
+.lesson-check legend {
+  font-weight: 600;
+  padding-bottom: 12px;
+}
+.coverage-list {
+  padding-left: 22px;
+}
+.coverage-list li {
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+}
+.question-grid button.flagged {
+  border-style: dashed;
+  border-color: var(--warning);
+}
+[hidden] {
+  display: none !important;
+}

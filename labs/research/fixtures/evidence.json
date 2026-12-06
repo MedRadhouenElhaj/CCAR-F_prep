@@ -1,0 +1,24 @@
+{
+  "goal": "Compare the retention policy with the contract",
+  "findings": [
+    {
+      "claim": "retention_days",
+      "value": "30",
+      "source": "policy-current",
+      "location": "section 2",
+      "observedAt": "2026-12-01"
+    },
+    {
+      "claim": "retention_days",
+      "value": "45",
+      "source": "contract-legacy",
+      "location": "section 2",
+      "observedAt": "2026-12-01"
+    }
+  ],
+  "failure": {
+    "worker": "restricted",
+    "category": "permission",
+    "message": "Read access denied"
+  }
+}

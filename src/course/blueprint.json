@@ -1,0 +1,1547 @@
+{
+  "version": 1,
+  "guide": {
+    "title": "Claude Certified Architect – Foundations Exam Guide",
+    "version": "1.1",
+    "effective": "November 2026",
+    "examCode": "CCAR-F",
+    "url": "https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794946250/Claude_Certified_Architect_-_Foundations_Exam_Guide.pdf",
+    "checked": "2026-12-06",
+    "pageNumbering": "One-based PDF pages; spans include continued skills on following pages.",
+    "inventoryPolicy": "Paraphrased coverage outcomes consolidate duplicate knowledge/skill statements. Counts are editorial requirements, not official bullet totals."
+  },
+  "domains": [
+    {
+      "id": 1,
+      "title": "Agentic architecture and orchestration",
+      "weight": 27,
+      "objectiveIds": [
+        "1.1",
+        "1.2",
+        "1.3",
+        "1.4",
+        "1.5",
+        "1.6",
+        "1.7"
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Tool design and MCP integration",
+      "weight": 18,
+      "objectiveIds": [
+        "2.1",
+        "2.2",
+        "2.3",
+        "2.4",
+        "2.5"
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Claude Code configuration and workflows",
+      "weight": 20,
+      "objectiveIds": [
+        "3.1",
+        "3.2",
+        "3.3",
+        "3.4",
+        "3.5",
+        "3.6"
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Prompt engineering and structured output",
+      "weight": 20,
+      "objectiveIds": [
+        "4.1",
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5",
+        "4.6"
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Context management and reliability",
+      "weight": 15,
+      "objectiveIds": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5",
+        "5.6"
+      ]
+    }
+  ],
+  "objectives": [
+    {
+      "id": "1.1",
+      "domain": 1,
+      "title": "Agentic execution loops",
+      "pdfPages": [
+        5
+      ],
+      "requirements": [
+        {
+          "id": "1.1-r1",
+          "text": "Use response stop metadata, rather than assistant prose, to distinguish tool work from a completed turn.",
+          "pdfPages": [
+            5
+          ]
+        },
+        {
+          "id": "1.1-r2",
+          "text": "Preserve the assistant tool requests and matching tool results in subsequent conversation history.",
+          "pdfPages": [
+            5
+          ]
+        },
+        {
+          "id": "1.1-r3",
+          "text": "Let the model choose subsequent actions from evidence instead of mistaking a fixed decision tree for adaptive agency.",
+          "pdfPages": [
+            5
+          ]
+        },
+        {
+          "id": "1.1-r4",
+          "text": "Use iteration or cost limits as safeguards, not as the primary definition of successful completion.",
+          "pdfPages": [
+            5
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "1.2",
+      "domain": 1,
+      "title": "Coordinator and specialist orchestration",
+      "pdfPages": [
+        5,
+        6
+      ],
+      "requirements": [
+        {
+          "id": "1.2-r1",
+          "text": "Route worker communication, errors and aggregation through an observable coordinator.",
+          "pdfPages": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "1.2-r2",
+          "text": "Decompose the actual request and invoke only the specialists needed for its complexity.",
+          "pdfPages": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "1.2-r3",
+          "text": "Keep specialist research scopes complementary so coverage is broad without duplicated work.",
+          "pdfPages": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "1.2-r4",
+          "text": "Assess synthesis for missing coverage and run targeted research/synthesis refinement when needed.",
+          "pdfPages": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "1.2-r5",
+          "text": "Treat ordinary named workers as isolated contexts rather than assuming inherited conversation memory.",
+          "pdfPages": [
+            5,
+            6
+          ]
+        }
+      ],
+      "drift": [
+        "fork-context"
+      ]
+    },
+    {
+      "id": "1.3",
+      "domain": 1,
+      "title": "Delegation interfaces and explicit context",
+      "pdfPages": [
+        6,
+        7
+      ],
+      "requirements": [
+        {
+          "id": "1.3-r1",
+          "text": "Configure worker descriptions, system instructions and role-specific tools in agent definitions.",
+          "pdfPages": [
+            6,
+            7
+          ]
+        },
+        {
+          "id": "1.3-r2",
+          "text": "Ensure the coordinator has the supported spawning capability enabled before delegating.",
+          "pdfPages": [
+            6,
+            7
+          ]
+        },
+        {
+          "id": "1.3-r3",
+          "text": "Pass complete relevant findings explicitly when later workers depend on earlier research.",
+          "pdfPages": [
+            6,
+            7
+          ]
+        },
+        {
+          "id": "1.3-r4",
+          "text": "Separate findings from URLs, document locations and other provenance in structured handoffs.",
+          "pdfPages": [
+            6,
+            7
+          ]
+        },
+        {
+          "id": "1.3-r5",
+          "text": "Spawn independent work together while preserving order for dependent work.",
+          "pdfPages": [
+            6,
+            7
+          ]
+        },
+        {
+          "id": "1.3-r6",
+          "text": "Give coordinators outcome and quality criteria without unnecessarily prescribing every investigation step.",
+          "pdfPages": [
+            6,
+            7
+          ]
+        },
+        {
+          "id": "1.3-r7",
+          "text": "Use a shared valid baseline when exploring independent session forks.",
+          "pdfPages": [
+            6,
+            7
+          ]
+        }
+      ],
+      "drift": [
+        "agent-tool-name",
+        "fork-context"
+      ]
+    },
+    {
+      "id": "1.4",
+      "domain": 1,
+      "title": "Enforced workflows and escalation handoffs",
+      "pdfPages": [
+        7
+      ],
+      "requirements": [
+        {
+          "id": "1.4-r1",
+          "text": "Enforce required step ordering with application state and prerequisite gates.",
+          "pdfPages": [
+            7
+          ]
+        },
+        {
+          "id": "1.4-r2",
+          "text": "Put mandatory identity or financial-policy checks at the execution boundary rather than relying on prompts.",
+          "pdfPages": [
+            7
+          ]
+        },
+        {
+          "id": "1.4-r3",
+          "text": "Investigate separate concerns from a multi-issue request independently before synthesizing one resolution.",
+          "pdfPages": [
+            7
+          ]
+        },
+        {
+          "id": "1.4-r4",
+          "text": "Escalate with customer/task identifiers, verified evidence, actions attempted, root cause and recommended next action.",
+          "pdfPages": [
+            7
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "1.5",
+      "domain": 1,
+      "title": "Hook interception and normalization",
+      "pdfPages": [
+        7,
+        8
+      ],
+      "requirements": [
+        {
+          "id": "1.5-r1",
+          "text": "Intercept outgoing actions to reject prohibited requests deterministically and route to permitted alternatives.",
+          "pdfPages": [
+            7,
+            8
+          ]
+        },
+        {
+          "id": "1.5-r2",
+          "text": "Transform tool results before model consumption to normalize timestamps, status encodings and inconsistent formats.",
+          "pdfPages": [
+            7,
+            8
+          ]
+        },
+        {
+          "id": "1.5-r3",
+          "text": "Distinguish guaranteed execution checks from probabilistic prompt guidance.",
+          "pdfPages": [
+            7,
+            8
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "1.6",
+      "domain": 1,
+      "title": "Task decomposition strategies",
+      "pdfPages": [
+        8
+      ],
+      "requirements": [
+        {
+          "id": "1.6-r1",
+          "text": "Choose fixed chains for predictable dependent work and adaptive decomposition for uncertain investigations.",
+          "pdfPages": [
+            8
+          ]
+        },
+        {
+          "id": "1.6-r2",
+          "text": "Review files locally and then examine cross-file integration to preserve both detail and system reasoning.",
+          "pdfPages": [
+            8
+          ]
+        },
+        {
+          "id": "1.6-r3",
+          "text": "Map unfamiliar structure and high-impact areas before prioritizing open-ended implementation or test work.",
+          "pdfPages": [
+            8
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "1.7",
+      "domain": 1,
+      "title": "Session continuation and divergence",
+      "pdfPages": [
+        8,
+        9
+      ],
+      "requirements": [
+        {
+          "id": "1.7-r1",
+          "text": "Resume a named prior investigation when its evidence and assumptions remain valid.",
+          "pdfPages": [
+            8,
+            9
+          ]
+        },
+        {
+          "id": "1.7-r2",
+          "text": "Fork a valid baseline for divergent approaches without mixing later decisions.",
+          "pdfPages": [
+            8,
+            9
+          ]
+        },
+        {
+          "id": "1.7-r3",
+          "text": "Identify changed files and re-read affected evidence when resuming after modifications.",
+          "pdfPages": [
+            8,
+            9
+          ]
+        },
+        {
+          "id": "1.7-r4",
+          "text": "Start fresh with an explicit summary when prior tool results have become substantially stale.",
+          "pdfPages": [
+            8,
+            9
+          ]
+        }
+      ],
+      "drift": [
+        "fork-context"
+      ]
+    },
+    {
+      "id": "2.1",
+      "domain": 2,
+      "title": "Distinct tool contracts",
+      "pdfPages": [
+        9
+      ],
+      "requirements": [
+        {
+          "id": "2.1-r1",
+          "text": "Describe tool purpose, inputs, outputs, examples, side effects, boundaries and edge cases clearly.",
+          "pdfPages": [
+            9
+          ]
+        },
+        {
+          "id": "2.1-r2",
+          "text": "Rename or split overlapping generic tools into distinguishable capabilities.",
+          "pdfPages": [
+            9
+          ]
+        },
+        {
+          "id": "2.1-r3",
+          "text": "Diagnose poor tool selection by examining descriptions before changing the model.",
+          "pdfPages": [
+            9
+          ]
+        },
+        {
+          "id": "2.1-r4",
+          "text": "Check system instructions for keyword associations that defeat otherwise accurate tool contracts.",
+          "pdfPages": [
+            9
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "2.2",
+      "domain": 2,
+      "title": "Structured tool errors",
+      "pdfPages": [
+        10
+      ],
+      "requirements": [
+        {
+          "id": "2.2-r1",
+          "text": "Return MCP isError signaling together with an actionable category, retryability and human-readable detail.",
+          "pdfPages": [
+            10
+          ]
+        },
+        {
+          "id": "2.2-r2",
+          "text": "Distinguish transient, validation, business-policy, authentication and permission failures.",
+          "pdfPages": [
+            10
+          ]
+        },
+        {
+          "id": "2.2-r3",
+          "text": "Recover locally from bounded transient errors and propagate unresolved failures with partial results and attempts.",
+          "pdfPages": [
+            10
+          ]
+        },
+        {
+          "id": "2.2-r4",
+          "text": "Report policy violations as non-retryable with a permitted alternative.",
+          "pdfPages": [
+            10
+          ]
+        },
+        {
+          "id": "2.2-r5",
+          "text": "Keep valid empty results distinct from access failures or service outages.",
+          "pdfPages": [
+            10
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "2.3",
+      "domain": 2,
+      "title": "Capability scoping and tool selection",
+      "pdfPages": [
+        10,
+        11
+      ],
+      "requirements": [
+        {
+          "id": "2.3-r1",
+          "text": "Give each worker only capabilities relevant to its specialization to reduce selection complexity.",
+          "pdfPages": [
+            10,
+            11
+          ]
+        },
+        {
+          "id": "2.3-r2",
+          "text": "Provide narrow cross-role verification capabilities for frequent needs and route complex exceptions through the coordinator.",
+          "pdfPages": [
+            10,
+            11
+          ]
+        },
+        {
+          "id": "2.3-r3",
+          "text": "Replace unconstrained general tools with input-validating, purpose-specific alternatives where appropriate.",
+          "pdfPages": [
+            10,
+            11
+          ]
+        },
+        {
+          "id": "2.3-r4",
+          "text": "Distinguish automatic selection, required unspecified tool selection and named forced selection.",
+          "pdfPages": [
+            10,
+            11
+          ]
+        },
+        {
+          "id": "2.3-r5",
+          "text": "Use a supported named tool choice for prerequisite extraction, then continue dependent processing in later turns.",
+          "pdfPages": [
+            10,
+            11
+          ]
+        }
+      ],
+      "drift": [
+        "agent-tool-name",
+        "forced-tool-support"
+      ]
+    },
+    {
+      "id": "2.4",
+      "domain": 2,
+      "title": "MCP integration and configuration",
+      "pdfPages": [
+        11
+      ],
+      "requirements": [
+        {
+          "id": "2.4-r1",
+          "text": "Share team MCP server configuration at project scope while keeping personal experimental servers at user scope.",
+          "pdfPages": [
+            11
+          ]
+        },
+        {
+          "id": "2.4-r2",
+          "text": "Reference environment-supplied secrets from configuration instead of committing credentials.",
+          "pdfPages": [
+            11
+          ]
+        },
+        {
+          "id": "2.4-r3",
+          "text": "Understand discovery of configured server capabilities and how clear descriptions encourage appropriate use.",
+          "pdfPages": [
+            11
+          ]
+        },
+        {
+          "id": "2.4-r4",
+          "text": "Expose catalogs and schemas as resources so agents can discover relevant context without repeated exploratory calls.",
+          "pdfPages": [
+            11
+          ]
+        },
+        {
+          "id": "2.4-r5",
+          "text": "Prefer maintained existing integrations for standard services and reserve custom servers for specialized workflows.",
+          "pdfPages": [
+            11
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "2.5",
+      "domain": 2,
+      "title": "Built-in repository tools",
+      "pdfPages": [
+        12
+      ],
+      "requirements": [
+        {
+          "id": "2.5-r1",
+          "text": "Use content search for symbols, errors and call sites; use path patterns for filenames and extensions.",
+          "pdfPages": [
+            12
+          ]
+        },
+        {
+          "id": "2.5-r2",
+          "text": "Choose full-file reads/writes or uniquely anchored targeted edits according to the modification.",
+          "pdfPages": [
+            12
+          ]
+        },
+        {
+          "id": "2.5-r3",
+          "text": "When targeted edits cannot uniquely match, inspect the full current file before using a controlled full-file replacement.",
+          "pdfPages": [
+            12
+          ]
+        },
+        {
+          "id": "2.5-r4",
+          "text": "Build repository understanding incrementally by locating entry points and following relevant imports.",
+          "pdfPages": [
+            12
+          ]
+        },
+        {
+          "id": "2.5-r5",
+          "text": "Trace exported aliases and wrapper names when finding all usages across modules.",
+          "pdfPages": [
+            12
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "3.1",
+      "domain": 3,
+      "title": "Instruction scope and organization",
+      "pdfPages": [
+        12,
+        13
+      ],
+      "requirements": [
+        {
+          "id": "3.1-r1",
+          "text": "Distinguish personal, shared project and directory-specific instruction files.",
+          "pdfPages": [
+            12,
+            13
+          ]
+        },
+        {
+          "id": "3.1-r2",
+          "text": "Keep shared standards in versioned project scope so teammates receive them.",
+          "pdfPages": [
+            12,
+            13
+          ]
+        },
+        {
+          "id": "3.1-r3",
+          "text": "Use imports and focused modular rule files instead of one overloaded instruction document.",
+          "pdfPages": [
+            12,
+            13
+          ]
+        },
+        {
+          "id": "3.1-r4",
+          "text": "Diagnose missing conventions by inspecting which memory files are actually loaded.",
+          "pdfPages": [
+            12,
+            13
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "3.2",
+      "domain": 3,
+      "title": "Reusable commands and skills",
+      "pdfPages": [
+        13
+      ],
+      "requirements": [
+        {
+          "id": "3.2-r1",
+          "text": "Distinguish team commands and skills from personal variants with separate names.",
+          "pdfPages": [
+            13
+          ]
+        },
+        {
+          "id": "3.2-r2",
+          "text": "Use on-demand skills for specialized workflows and always-loaded instructions for universal standards.",
+          "pdfPages": [
+            13
+          ]
+        },
+        {
+          "id": "3.2-r3",
+          "text": "Configure skill descriptions and argument hints so invocation purpose and parameters are clear.",
+          "pdfPages": [
+            13
+          ]
+        },
+        {
+          "id": "3.2-r4",
+          "text": "Run verbose exploratory skills in an isolated context when appropriate.",
+          "pdfPages": [
+            13
+          ]
+        },
+        {
+          "id": "3.2-r5",
+          "text": "Understand the permission effect of skill tool settings and use real permission restrictions for prohibitions.",
+          "pdfPages": [
+            13
+          ]
+        }
+      ],
+      "drift": [
+        "agent-tool-name",
+        "skill-preapproval"
+      ]
+    },
+    {
+      "id": "3.3",
+      "domain": 3,
+      "title": "Conditional path rules",
+      "pdfPages": [
+        13,
+        14
+      ],
+      "requirements": [
+        {
+          "id": "3.3-r1",
+          "text": "Scope modular rules with supported YAML path-pattern frontmatter.",
+          "pdfPages": [
+            13,
+            14
+          ]
+        },
+        {
+          "id": "3.3-r2",
+          "text": "Use filename/type globs for conventions that span multiple directories.",
+          "pdfPages": [
+            13,
+            14
+          ]
+        },
+        {
+          "id": "3.3-r3",
+          "text": "Load only relevant conventions to avoid unnecessary context consumption.",
+          "pdfPages": [
+            13,
+            14
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "3.4",
+      "domain": 3,
+      "title": "Planning versus direct implementation",
+      "pdfPages": [
+        14
+      ],
+      "requirements": [
+        {
+          "id": "3.4-r1",
+          "text": "Investigate and compare approaches before complex, architectural or widely coupled changes.",
+          "pdfPages": [
+            14
+          ]
+        },
+        {
+          "id": "3.4-r2",
+          "text": "Execute small well-understood fixes directly with relevant verification.",
+          "pdfPages": [
+            14
+          ]
+        },
+        {
+          "id": "3.4-r3",
+          "text": "Isolate verbose repository exploration in a discovery worker to preserve the main context.",
+          "pdfPages": [
+            14
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "3.5",
+      "domain": 3,
+      "title": "Evidence-driven iteration",
+      "pdfPages": [
+        15
+      ],
+      "requirements": [
+        {
+          "id": "3.5-r1",
+          "text": "Combine planning for discovery with execution after selecting an approach.",
+          "pdfPages": [
+            15
+          ]
+        },
+        {
+          "id": "3.5-r2",
+          "text": "Use representative input/output pairs when prose leaves transformations ambiguous.",
+          "pdfPages": [
+            15
+          ]
+        },
+        {
+          "id": "3.5-r3",
+          "text": "Drive refinement from tests covering expected behavior, edge cases and performance constraints.",
+          "pdfPages": [
+            15
+          ]
+        },
+        {
+          "id": "3.5-r4",
+          "text": "Ask design-discovery questions to surface hidden requirements in unfamiliar problem domains.",
+          "pdfPages": [
+            15
+          ]
+        },
+        {
+          "id": "3.5-r5",
+          "text": "Address interacting defects together and unrelated defects in separate focused iterations.",
+          "pdfPages": [
+            15
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "3.6",
+      "domain": 3,
+      "title": "Claude Code in CI",
+      "pdfPages": [
+        15,
+        16
+      ],
+      "requirements": [
+        {
+          "id": "3.6-r1",
+          "text": "Use non-interactive print execution so automation does not hang awaiting a chat response.",
+          "pdfPages": [
+            15,
+            16
+          ]
+        },
+        {
+          "id": "3.6-r2",
+          "text": "Request and validate machine-readable findings with supported JSON/schema CLI controls.",
+          "pdfPages": [
+            15,
+            16
+          ]
+        },
+        {
+          "id": "3.6-r3",
+          "text": "Provide project testing, fixture and review standards to automated invocations.",
+          "pdfPages": [
+            15,
+            16
+          ]
+        },
+        {
+          "id": "3.6-r4",
+          "text": "Pass previous review findings and report only new or unresolved issues after subsequent commits.",
+          "pdfPages": [
+            15,
+            16
+          ]
+        },
+        {
+          "id": "3.6-r5",
+          "text": "Provide existing tests so generation avoids duplicating already-covered cases.",
+          "pdfPages": [
+            15,
+            16
+          ]
+        },
+        {
+          "id": "3.6-r6",
+          "text": "Review generated changes in a separate context with requirements and evidence rather than the generator reasoning.",
+          "pdfPages": [
+            15,
+            16
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "4.1",
+      "domain": 4,
+      "title": "Observable prompt criteria",
+      "pdfPages": [
+        16
+      ],
+      "requirements": [
+        {
+          "id": "4.1-r1",
+          "text": "Define reportable issue categories and exclusions instead of vague caution or confidence instructions.",
+          "pdfPages": [
+            16
+          ]
+        },
+        {
+          "id": "4.1-r2",
+          "text": "Control false positives because noisy findings reduce developer trust.",
+          "pdfPages": [
+            16
+          ]
+        },
+        {
+          "id": "4.1-r3",
+          "text": "Temporarily disable unreliable categories while improving their prompts and evaluation.",
+          "pdfPages": [
+            16
+          ]
+        },
+        {
+          "id": "4.1-r4",
+          "text": "Anchor severity classification with concrete criteria and examples.",
+          "pdfPages": [
+            16
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "4.2",
+      "domain": 4,
+      "title": "Boundary-focused examples",
+      "pdfPages": [
+        16,
+        17
+      ],
+      "requirements": [
+        {
+          "id": "4.2-r1",
+          "text": "Use a small set of targeted examples to resolve ambiguous decisions and enable generalization.",
+          "pdfPages": [
+            16,
+            17
+          ]
+        },
+        {
+          "id": "4.2-r2",
+          "text": "Demonstrate the required structured finding format and rationale for choosing among plausible alternatives.",
+          "pdfPages": [
+            16,
+            17
+          ]
+        },
+        {
+          "id": "4.2-r3",
+          "text": "Contrast acceptable code patterns with real defects to reduce false alarms.",
+          "pdfPages": [
+            16,
+            17
+          ]
+        },
+        {
+          "id": "4.2-r4",
+          "text": "Cover differing document structures, citations and informal formats when teaching extraction.",
+          "pdfPages": [
+            16,
+            17
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "4.3",
+      "domain": 4,
+      "title": "Structured outputs and schema design",
+      "pdfPages": [
+        17,
+        18
+      ],
+      "requirements": [
+        {
+          "id": "4.3-r1",
+          "text": "Choose supported constrained-output mechanisms when downstream software requires schema-conforming results.",
+          "pdfPages": [
+            17,
+            18
+          ]
+        },
+        {
+          "id": "4.3-r2",
+          "text": "Distinguish JSON syntax/schema validity from semantic truth or cross-field consistency.",
+          "pdfPages": [
+            17,
+            18
+          ]
+        },
+        {
+          "id": "4.3-r3",
+          "text": "Choose automatic, unspecified required or named tool selection according to the extraction workflow and model support.",
+          "pdfPages": [
+            17,
+            18
+          ]
+        },
+        {
+          "id": "4.3-r4",
+          "text": "Allow null/absence when information may be missing instead of incentivizing invented field values.",
+          "pdfPages": [
+            17,
+            18
+          ]
+        },
+        {
+          "id": "4.3-r5",
+          "text": "Use explicit ambiguity and extensible-category representations such as an other label with detail.",
+          "pdfPages": [
+            17,
+            18
+          ]
+        },
+        {
+          "id": "4.3-r6",
+          "text": "Combine normalization instructions with the output contract for inconsistent source formatting.",
+          "pdfPages": [
+            17,
+            18
+          ]
+        }
+      ],
+      "drift": [
+        "constrained-output",
+        "forced-tool-support"
+      ]
+    },
+    {
+      "id": "4.4",
+      "domain": 4,
+      "title": "Validation and corrective feedback",
+      "pdfPages": [
+        18
+      ],
+      "requirements": [
+        {
+          "id": "4.4-r1",
+          "text": "Correct extracts using the original source, failed output and specific validation discrepancies.",
+          "pdfPages": [
+            18
+          ]
+        },
+        {
+          "id": "4.4-r2",
+          "text": "Distinguish fixable structural/format errors from unavailable source facts that retries cannot recover.",
+          "pdfPages": [
+            18
+          ]
+        },
+        {
+          "id": "4.4-r3",
+          "text": "Track detected-pattern metadata on findings to analyze systematic false positives and dismissals.",
+          "pdfPages": [
+            18
+          ]
+        },
+        {
+          "id": "4.4-r4",
+          "text": "Validate arithmetic and field placement independently of schema compliance.",
+          "pdfPages": [
+            18
+          ]
+        },
+        {
+          "id": "4.4-r5",
+          "text": "Expose stated/calculated values and conflict flags when source documents disagree.",
+          "pdfPages": [
+            18
+          ]
+        }
+      ],
+      "drift": [
+        "constrained-output"
+      ]
+    },
+    {
+      "id": "4.5",
+      "domain": 4,
+      "title": "Latency-aware batch processing",
+      "pdfPages": [
+        19
+      ],
+      "requirements": [
+        {
+          "id": "4.5-r1",
+          "text": "Use asynchronous batches for independent latency-tolerant work, accounting for the guide’s 50% token discount and up-to-24-hour processing window.",
+          "pdfPages": [
+            19
+          ]
+        },
+        {
+          "id": "4.5-r2",
+          "text": "Use synchronous requests for blocking workflows with short response requirements.",
+          "pdfPages": [
+            19
+          ]
+        },
+        {
+          "id": "4.5-r3",
+          "text": "Plan end-to-end scheduling against the full service-level deadline rather than token cost alone.",
+          "pdfPages": [
+            19
+          ]
+        },
+        {
+          "id": "4.5-r4",
+          "text": "Correlate results using custom request identifiers and retry only failed items with appropriate corrections.",
+          "pdfPages": [
+            19
+          ]
+        },
+        {
+          "id": "4.5-r5",
+          "text": "Do not assume a single batch request can execute an interactive multi-turn tool loop.",
+          "pdfPages": [
+            19
+          ]
+        },
+        {
+          "id": "4.5-r6",
+          "text": "Refine prompts on a representative sample before submitting a large workload.",
+          "pdfPages": [
+            19
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "4.6",
+      "domain": 4,
+      "title": "Independent and multi-pass review",
+      "pdfPages": [
+        19,
+        20
+      ],
+      "requirements": [
+        {
+          "id": "4.6-r1",
+          "text": "Explain why same-context self-review can preserve the assumptions that caused the defect.",
+          "pdfPages": [
+            19,
+            20
+          ]
+        },
+        {
+          "id": "4.6-r2",
+          "text": "Give an independent reviewer the code and requirements without generator reasoning.",
+          "pdfPages": [
+            19,
+            20
+          ]
+        },
+        {
+          "id": "4.6-r3",
+          "text": "Combine per-file detail passes with a dedicated cross-file integration pass.",
+          "pdfPages": [
+            19,
+            20
+          ]
+        },
+        {
+          "id": "4.6-r4",
+          "text": "Use verification evidence and calibrated review routing rather than treating self-reported confidence as truth.",
+          "pdfPages": [
+            19,
+            20
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "5.1",
+      "domain": 5,
+      "title": "Durable conversation context",
+      "pdfPages": [
+        20
+      ],
+      "requirements": [
+        {
+          "id": "5.1-r1",
+          "text": "Preserve transactional amounts, dates, identifiers, statuses and explicit expectations outside lossy summaries.",
+          "pdfPages": [
+            20
+          ]
+        },
+        {
+          "id": "5.1-r2",
+          "text": "Carry the relevant conversation and tool history required for coherent follow-up requests.",
+          "pdfPages": [
+            20
+          ]
+        },
+        {
+          "id": "5.1-r3",
+          "text": "Filter verbose tool output to relevant facts while retaining interpretation and provenance.",
+          "pdfPages": [
+            20
+          ]
+        },
+        {
+          "id": "5.1-r4",
+          "text": "Use summaries and explicit sections to counter position-related omissions in long inputs.",
+          "pdfPages": [
+            20
+          ]
+        },
+        {
+          "id": "5.1-r5",
+          "text": "Have upstream agents return concise structured findings, citations and relevance information for downstream context budgets.",
+          "pdfPages": [
+            20
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "5.2",
+      "domain": 5,
+      "title": "Escalation and ambiguity",
+      "pdfPages": [
+        21
+      ],
+      "requirements": [
+        {
+          "id": "5.2-r1",
+          "text": "Honor explicit human-agent requests promptly instead of investigating first.",
+          "pdfPages": [
+            21
+          ]
+        },
+        {
+          "id": "5.2-r2",
+          "text": "Escalate policy gaps, exceptions and inability to make meaningful progress.",
+          "pdfPages": [
+            21
+          ]
+        },
+        {
+          "id": "5.2-r3",
+          "text": "Distinguish frustration that can be acknowledged and resolved from an explicit or repeated human-handoff preference.",
+          "pdfPages": [
+            21
+          ]
+        },
+        {
+          "id": "5.2-r4",
+          "text": "Ask for distinguishing identifiers when multiple customers or records match rather than making heuristic selections.",
+          "pdfPages": [
+            21
+          ]
+        },
+        {
+          "id": "5.2-r5",
+          "text": "Teach escalation boundaries with concrete examples rather than using sentiment or self-confidence as a proxy.",
+          "pdfPages": [
+            21
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "5.3",
+      "domain": 5,
+      "title": "Multi-agent error propagation",
+      "pdfPages": [
+        21,
+        22
+      ],
+      "requirements": [
+        {
+          "id": "5.3-r1",
+          "text": "Propagate failure type, attempted operation, partial findings and possible alternatives to the coordinator.",
+          "pdfPages": [
+            21,
+            22
+          ]
+        },
+        {
+          "id": "5.3-r2",
+          "text": "Recover locally from appropriate transient failures and escalate only unresolved problems.",
+          "pdfPages": [
+            21,
+            22
+          ]
+        },
+        {
+          "id": "5.3-r3",
+          "text": "Keep inaccessible data distinct from successful empty searches.",
+          "pdfPages": [
+            21,
+            22
+          ]
+        },
+        {
+          "id": "5.3-r4",
+          "text": "Annotate source/coverage gaps in synthesis instead of suppressing failures or aborting all useful work.",
+          "pdfPages": [
+            21,
+            22
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "5.4",
+      "domain": 5,
+      "title": "Large-codebase context management",
+      "pdfPages": [
+        22
+      ],
+      "requirements": [
+        {
+          "id": "5.4-r1",
+          "text": "Recognize context degradation when answers become generic or contradict previously observed code.",
+          "pdfPages": [
+            22
+          ]
+        },
+        {
+          "id": "5.4-r2",
+          "text": "Delegate verbose exploration with explicit queries and concise return contracts.",
+          "pdfPages": [
+            22
+          ]
+        },
+        {
+          "id": "5.4-r3",
+          "text": "Persist relevant findings in scratchpads and summaries between exploration phases.",
+          "pdfPages": [
+            22
+          ]
+        },
+        {
+          "id": "5.4-r4",
+          "text": "Export structured worker state and a coordinator manifest for recovery after interruption.",
+          "pdfPages": [
+            22
+          ]
+        },
+        {
+          "id": "5.4-r5",
+          "text": "Compact extended discovery context while explicitly retaining important current findings.",
+          "pdfPages": [
+            22
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "5.5",
+      "domain": 5,
+      "title": "Human review and calibrated confidence",
+      "pdfPages": [
+        22,
+        23
+      ],
+      "requirements": [
+        {
+          "id": "5.5-r1",
+          "text": "Validate extraction accuracy by document type and individual field instead of relying on aggregate accuracy.",
+          "pdfPages": [
+            22,
+            23
+          ]
+        },
+        {
+          "id": "5.5-r2",
+          "text": "Calibrate field-level confidence and routing thresholds with labeled validation evidence.",
+          "pdfPages": [
+            22,
+            23
+          ]
+        },
+        {
+          "id": "5.5-r3",
+          "text": "Prioritize low-confidence, ambiguous and contradictory cases for limited human-review capacity.",
+          "pdfPages": [
+            22,
+            23
+          ]
+        },
+        {
+          "id": "5.5-r4",
+          "text": "Randomly sample across high-confidence strata to estimate continuing errors and discover new failure patterns.",
+          "pdfPages": [
+            22,
+            23
+          ]
+        },
+        {
+          "id": "5.5-r5",
+          "text": "Recheck segment performance before reducing human review or expanding automation.",
+          "pdfPages": [
+            22,
+            23
+          ]
+        }
+      ],
+      "drift": []
+    },
+    {
+      "id": "5.6",
+      "domain": 5,
+      "title": "Provenance and uncertain synthesis",
+      "pdfPages": [
+        23,
+        24
+      ],
+      "requirements": [
+        {
+          "id": "5.6-r1",
+          "text": "Preserve structured claim-to-source mappings through summarization and synthesis.",
+          "pdfPages": [
+            23,
+            24
+          ]
+        },
+        {
+          "id": "5.6-r2",
+          "text": "Retain conflicting credible values with attribution instead of choosing one arbitrarily.",
+          "pdfPages": [
+            23,
+            24
+          ]
+        },
+        {
+          "id": "5.6-r3",
+          "text": "Include publication/collection dates so temporal differences are not mistaken for contradictions.",
+          "pdfPages": [
+            23,
+            24
+          ]
+        },
+        {
+          "id": "5.6-r4",
+          "text": "Distinguish established findings from contested claims while preserving methodological context.",
+          "pdfPages": [
+            23,
+            24
+          ]
+        },
+        {
+          "id": "5.6-r5",
+          "text": "Pass unresolved conflicts to the coordinator before final synthesis.",
+          "pdfPages": [
+            23,
+            24
+          ]
+        },
+        {
+          "id": "5.6-r6",
+          "text": "Choose presentation forms suited to evidence, such as tables for numeric data and structured lists for technical findings.",
+          "pdfPages": [
+            23,
+            24
+          ]
+        }
+      ],
+      "drift": []
+    }
+  ],
+  "driftNotes": [
+    {
+      "id": "agent-tool-name",
+      "objectives": [
+        "1.3",
+        "2.3",
+        "3.2"
+      ],
+      "guide": "The guide uses Task for worker spawning.",
+      "current": "Current Claude Code documentation uses Agent for agent spawning; use the supported name for the pinned SDK/CLI version.",
+      "source": "https://code.claude.com/docs/en/sub-agents",
+      "checked": "2026-12-06"
+    },
+    {
+      "id": "fork-context",
+      "objectives": [
+        "1.2",
+        "1.3",
+        "1.7"
+      ],
+      "guide": "Ordinary specialists require explicit context.",
+      "current": "Current docs distinguish fresh-context named agents from forks that inherit the parent conversation; do not generalize one rule to both.",
+      "source": "https://code.claude.com/docs/en/sub-agents#fork-the-current-conversation",
+      "checked": "2026-12-06"
+    },
+    {
+      "id": "skill-preapproval",
+      "objectives": [
+        "3.2"
+      ],
+      "guide": "The guide describes allowed-tools as a tool-access restriction.",
+      "current": "Current docs describe allowed-tools as preapproval. Unlisted tools can remain available through permission settings; use actual deny/restriction mechanisms for prohibitions.",
+      "source": "https://code.claude.com/docs/en/skills",
+      "checked": "2026-12-06"
+    },
+    {
+      "id": "constrained-output",
+      "objectives": [
+        "4.3",
+        "4.4"
+      ],
+      "guide": "The guide emphasizes tool use with JSON schemas.",
+      "current": "Current docs provide output_config.format for constrained JSON output and strict:true for schema-validated tool arguments. Plain tool descriptions/schemas alone are not a semantic accuracy guarantee.",
+      "source": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
+      "checked": "2026-12-06"
+    },
+    {
+      "id": "forced-tool-support",
+      "objectives": [
+        "2.3",
+        "4.3"
+      ],
+      "guide": "The guide teaches any and named tool choices.",
+      "current": "Current tool docs warn that forced choices are not supported by every model/setting; verify selected model capability rather than hardcoding universal availability.",
+      "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+      "checked": "2026-12-06"
+    }
+  ],
+  "coverageAudit": {
+    "objectiveCount": 30,
+    "requirementCount": 139,
+    "status": "research-inventory",
+    "note": "Research inventory identifies coverage obligations. Lesson-section, exercise and question mappings must be supplied and audited by the course implementation; presence here alone does not establish substantive lesson coverage."
+  }
+}

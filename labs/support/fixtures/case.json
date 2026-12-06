@@ -1,0 +1,16 @@
+{
+  "customerId": "customer-7",
+  "verified": true,
+  "orderId": "order-42",
+  "paidCents": 24000,
+  "requestedCents": 12000,
+  "idempotencyKey": "case-42",
+  "ceilingCents": 50000,
+  "toolTurn": {
+    "stop_reason": "tool_use",
+    "content": [
+      { "type": "text", "text": "Checking the order." },
+      { "type": "tool_use", "id": "tool-1", "name": "lookup_order" }
+    ]
+  }
+}

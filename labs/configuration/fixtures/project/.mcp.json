@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "design-docs": {
+      "command": "node",
+      "args": ["document-server.js"],
+      "env": { "DOCUMENT_TOKEN": "${DOCUMENT_TOKEN}" }
+    }
+  }
+}

@@ -1,0 +1,1740 @@
+[
+  {
+    "id": "1.1",
+    "title": "Build a model-driven execution loop",
+    "labId": "support",
+    "theory": "An agentic loop is a conversation controlled by application code, with action selection delegated to a model. The user supplies a goal; the model may request tools; your runtime validates and executes those requests, returns observations and asks the model what to do next. A workflow with a fixed sequence can also use an LLM, but it does not become adaptive merely because one step generates text.\n\nTreat the response as structured data. Text and tool requests can coexist. Completion therefore cannot be inferred from a friendly sentence or from the presence of prose. The runtime examines stop metadata, dispatches valid tool work and handles incomplete output separately. A stopped request and a successfully resolved user task are different facts.\n\nKeep an execution ledger alongside conversational history. Record which calls ran, their outcomes and the remaining budget. This lets you recover after interruption and prevents the model’s narrative from becoming your only account of what happened. A budget stops runaway work; it does not certify that the goal was achieved.",
+    "example": "A customer asks whether order A17 can be returned. The first assistant response contains explanatory text and `lookup_order`. Return its actual result, then let the next response choose a refund or clarification. Do not finish after printing the explanation.\n\n```typescript\nif (response.stop_reason === \"tool_use\") {\n  // Preserve response.content, validate calls, execute, append matching results.\n  next = \"continue\";\n} else if (response.stop_reason === \"end_turn\") {\n  next = \"return-answer\";\n} else {\n  next = \"handle-incomplete-or-other-stop\";\n}\n```\n\nThis is control-flow pseudocode. The lab separates response handling from the fixture tool dispatcher.",
+    "requirementNotes": {
+      "1.1-r1": "Inspect `stop_reason` even when text is present. `tool_use` requests more execution, while `end_turn` ends that model turn. Handle truncation and other stop reasons explicitly; a fragment of JSON is not a successful structured answer.",
+      "1.1-r2": "Append the assistant content that requested the tools, then matching tool-result blocks keyed to the original tool-use IDs. Preserve the relevant result payload, not just a success boolean, so the next inference has the evidence it needs.",
+      "1.1-r3": "Choose the next tool from observations when the route is uncertain. An order lookup can reveal that a shipment is already refunded, making a fixed “lookup then refund” sequence inappropriate. The application still controls permissions and tool execution.",
+      "1.1-r4": "Check iteration, time and spending budgets before continuing. When exhausted, return an honest partial outcome and unresolved next steps. Keep budget exhaustion distinct from normal completion in both logs and the user-facing result."
+    },
+    "flow": [
+      "Goal and evidence",
+      "Model response + stop metadata",
+      "Validate and execute tool requests",
+      "Append matching observations",
+      "Continue or report completion"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Model-driven loop",
+        "benefit": "Adapts to new evidence",
+        "cost": "Requires bounds and observable state"
+      },
+      {
+        "choice": "Fixed workflow",
+        "benefit": "Predictable dependencies",
+        "cost": "Cannot discover an unplanned route"
+      },
+      {
+        "choice": "Hard execution budget",
+        "benefit": "Bounds cost and latency",
+        "cost": "May leave the goal unresolved"
+      }
+    ],
+    "pitfalls": [
+      "Treating any assistant text as completion loses pending tool work.",
+      "Dropping tool-use IDs breaks the link between requests and results.",
+      "Using a turn cap as a success condition conceals unfinished tasks."
+    ],
+    "exercise": [
+      "Run the support solution with a valid order and record its call sequence.",
+      "Feed a response containing both text and a tool request; explain why the loop continues.",
+      "Exhaust a fixture retry budget and write a partial-resolution handoff."
+    ],
+    "solution": "The successful path preserves request/result pairs and returns evidence before asking for the next action. The exhausted path reports the last verified observation, attempted calls and a next owner; it never invents a successful refund.",
+    "checks": [
+      {
+        "stem": "A response contains prose and tool requests. What selects the next branch?",
+        "options": [
+          "Inspect structured stop metadata.",
+          "Stop as soon as prose exists.",
+          "Search the prose for a closing phrase.",
+          "Always run exactly two tools."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Text can accompany tool calls. Structured stop metadata expresses the API control state."
+      },
+      {
+        "stem": "What must a returned tool observation retain?",
+        "options": [
+          "Only the tool display name.",
+          "A replacement user instruction.",
+          "Only elapsed time.",
+          "The matching tool-use ID and relevant result."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "The model needs both the causal match and the observed data."
+      },
+      {
+        "stem": "A loop reaches its spending limit before resolving a dispute. What is the correct outcome?",
+        "options": [
+          "Reset the budget automatically.",
+          "Remove the last tool error from history.",
+          "Report partial progress and the unresolved issue.",
+          "Label the dispute resolved."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "A safeguard can end execution without completing the user task."
+      }
+    ],
+    "summary": "Inspect `stop_reason` even when text is present. `tool_use` requests more execution, while `end_turn` ends that model turn. Handle truncation and other stop reasons explicitly; a fragment of JSON is not a successful structured answer.",
+    "principle": "Inspect `stop_reason` even when text is present. `tool_use` requests more execution, while `end_turn` ends that model turn. Handle truncation and other stop reasons explicitly; a fragment of JSON is not a successful structured answer.",
+    "pitfall": "Treating any assistant text as completion loses pending tool work.",
+    "sourceIds": [
+      "exam",
+      "agents"
+    ]
+  },
+  {
+    "id": "1.2",
+    "title": "Coordinate specialists and assess coverage",
+    "labId": "research",
+    "theory": "A coordinator turns a broad goal into bounded specialist assignments. It owns the coverage plan, routes information, aggregates results and decides whether another pass is worth its cost. Specialization is useful only when the subtasks produce complementary evidence; launching many agents over the same broad question can multiply duplicate work without increasing coverage.\n\nStart by identifying the output’s audiences and decision criteria. A vendor comparison might need operational constraints, pricing assumptions and migration risks. Assign distinct scopes and require the same evidence format. Workers should report what they found and what they could not verify, rather than silently filling gaps.\n\nSynthesis is a separate dependency. It consumes completed research, identifies disagreement and produces a draft. The coordinator compares that draft to the original coverage plan. If one important dimension is unsupported, request targeted follow-up instead of rerunning every worker. Record routing and recovery centrally so a failure remains visible.",
+    "example": "A report must compare three deployment choices. One worker reads product documentation; another analyzes the team’s latency measurements. A synthesis worker receives both structured result sets. It notices that regional availability lacks evidence. The coordinator sends one follow-up to the documentation worker, not a new complete research round.\n\n| Worker | Input boundary | Required output |\n|---|---|---|\n| Documentation | Specified vendors and dated sources | Capabilities, restrictions, citations |\n| Measurements | Supplied benchmark fixtures | Percentiles, conditions, uncertainty |\n| Synthesis | Both result sets | Comparison and explicit gaps |",
+    "requirementNotes": {
+      "1.2-r1": "Route worker messages through the coordinator and record assignment, status, evidence and errors. A worker-to-worker shortcut may be fast initially, but it can bypass failure handling and leave the final report with untraceable assumptions.",
+      "1.2-r2": "Select workers from the request rather than invoking a fixed roster. A narrow question about one API setting may need a single lookup; a cross-platform assessment may justify several complementary specialists.",
+      "1.2-r3": "Partition by evidence type or non-overlapping subtopic. Give each worker explicit exclusions and shared evaluation criteria. Check that the union of scopes covers the question before optimizing the amount of parallelism.",
+      "1.2-r4": "Compare the synthesis against required topics, supported claims and open uncertainties. A fluent draft can still omit a major requirement. Re-delegate the missing dimension with a precise query and retain valid prior work.",
+      "1.2-r5": "Ordinary named workers need their context supplied explicitly. Do not assume the coordinator conversation is inherited. Fork-based context behavior is a separate configuration choice and is described in the version-drift notes."
+    },
+    "flow": [
+      "Define coverage and quality",
+      "Assign complementary specialists",
+      "Collect evidence and partial failures",
+      "Synthesize with explicit gaps",
+      "Targeted follow-up or finish"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Single coordinator",
+        "benefit": "Consistent routing and observability",
+        "cost": "Coordinator can become a bottleneck"
+      },
+      {
+        "choice": "Parallel specialists",
+        "benefit": "Independent work completes sooner",
+        "cost": "Duplication and inconsistent assumptions need control"
+      },
+      {
+        "choice": "Targeted refinement",
+        "benefit": "Repairs a specific coverage gap",
+        "cost": "Requires an explicit assessment rubric"
+      }
+    ],
+    "pitfalls": [
+      "Assuming a fluent synthesis proves all requested topics were covered.",
+      "Giving every researcher the same open-ended scope.",
+      "Assuming ordinary workers already know prior messages."
+    ],
+    "exercise": [
+      "Partition the research fixture into document and measurement scopes.",
+      "Inject an unavailable source and retain successful findings.",
+      "Add a coverage checklist and identify the one follow-up that would close its largest gap."
+    ],
+    "solution": "Keep the independent findings, annotate the unavailable source and request only the missing comparison dimension. The coordinator should be able to explain why each worker was invoked and which evidence supports the resulting recommendation.",
+    "checks": [
+      {
+        "stem": "A narrow question requires one known document. Which delegation fits?",
+        "options": [
+          "Run every specialist to improve coverage.",
+          "Require a synthesis round before retrieval.",
+          "Split the document into overlapping full copies.",
+          "Invoke only the capability needed to inspect it."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "Worker selection should follow actual task complexity."
+      },
+      {
+        "stem": "A polished report omits a required region. What happens next?",
+        "options": [
+          "Discard all verified evidence.",
+          "Average unrelated regional metrics.",
+          "Request targeted regional evidence and re-synthesize.",
+          "Approve it because the prose is strong."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Coverage criteria expose gaps that writing quality cannot resolve."
+      },
+      {
+        "stem": "How should an isolated synthesis worker receive earlier findings?",
+        "options": [
+          "Only through a final score.",
+          "Through an explicit structured handoff.",
+          "By assuming shared coordinator memory.",
+          "Only through worker names."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Isolated contexts require their actual inputs, including attribution."
+      }
+    ],
+    "summary": "Route worker messages through the coordinator and record assignment, status, evidence and errors. A worker-to-worker shortcut may be fast initially, but it can bypass failure handling and leave the final report with untraceable assumptions.",
+    "principle": "Route worker messages through the coordinator and record assignment, status, evidence and errors. A worker-to-worker shortcut may be fast initially, but it can bypass failure handling and leave the final report with untraceable assumptions.",
+    "pitfall": "Assuming a fluent synthesis proves all requested topics were covered.",
+    "sourceIds": [
+      "exam",
+      "agents"
+    ]
+  },
+  {
+    "id": "1.3",
+    "title": "Design explicit delegation interfaces",
+    "labId": "research",
+    "theory": "Delegation is an interface design problem. A worker needs a purpose, inputs, authorized capabilities and a definition of a useful result. A vague instruction such as “research this” leaves the worker to guess scope, depth, evidence requirements and failure handling. A precise assignment enables autonomy inside clear boundaries.\n\nRepresent content and attribution separately. A finding should identify the claim, source location, observation date and uncertainty. This makes later synthesis possible without copying every exploratory transcript. It also lets a coordinator distinguish a missing fact from a worker that never investigated the topic.\n\nDependency order matters. Independent retrieval can start together, but a synthesis worker must receive the retrieval findings before making claims from them. Parallelism is a scheduling property, not a reason to run dependent work early. When comparing divergent strategies, fork a valid baseline and keep each branch’s subsequent decisions separate.",
+    "example": "A delegation envelope can be expressed as application data:\n\n```typescript\nconst assignment = {\n  goal: \"Compare two recovery designs\",\n  scope: [\"durability\", \"duplicate writes\"],\n  evidence: [{ claim: \"request timed out\", source: \"trace-7\" }],\n  output: [\"recommendation\", \"citations\", \"unresolved assumptions\"],\n};\n```\n\nThe coordinator gives a recovery specialist read-only trace access. After the worker returns evidence, the coordinator explicitly passes it into synthesis. The envelope is not a promise that the model will obey; execution capabilities remain enforced by the host.",
+    "requirementNotes": {
+      "1.3-r1": "Define worker descriptions for discovery, role instructions for behavior and tool scopes for capability. These are different controls: a good description helps choose a worker, while a restricted executor prevents unrelated actions.",
+      "1.3-r2": "Confirm that the coordinator can invoke the supported delegation tool in the SDK version being taught. A correct worker definition is unusable if the coordinator lacks that capability. The exam guide and current tool names can differ.",
+      "1.3-r3": "Pass relevant upstream findings rather than just announcing that research was done. Include the original decision criteria and constraints so the recipient does not optimize for a different question.",
+      "1.3-r4": "Separate claims from provenance fields such as URL, page, date and document identity. A synthesis worker can then attach evidence to individual claims and preserve qualifications without guessing source ownership.",
+      "1.3-r5": "Start independent workers together and wait for their required outputs before dependent synthesis. Capture partial failures as explicit results so one timeout does not erase the other worker’s completed evidence.",
+      "1.3-r6": "Specify goals and acceptance criteria rather than every investigation step when the task needs discovery. Excessively procedural instructions can prevent the coordinator from following a newly revealed dependency.",
+      "1.3-r7": "Fork only from a baseline whose files, assumptions and sources are still valid. Give each branch its own task and record later changes independently; a shared starting point is not shared mutable memory."
+    },
+    "flow": [
+      "Define worker role and tool scope",
+      "Pass evidence + provenance",
+      "Run independent assignments",
+      "Wait for dependencies",
+      "Synthesize or fork a valid baseline"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Rich handoff",
+        "benefit": "Reduces missing assumptions",
+        "cost": "Consumes more initial context"
+      },
+      {
+        "choice": "Structured evidence",
+        "benefit": "Preserves attribution compactly",
+        "cost": "Needs agreed field semantics"
+      },
+      {
+        "choice": "Outcome-based instructions",
+        "benefit": "Allows adaptive investigation",
+        "cost": "Requires explicit quality criteria"
+      }
+    ],
+    "pitfalls": [
+      "Passing only source titles without the findings needed downstream.",
+      "Running synthesis before its required inputs exist.",
+      "Treating a worker description as an authorization boundary."
+    ],
+    "exercise": [
+      "Write separate researcher and synthesizer assignment contracts.",
+      "Simulate two concurrent readers, one failing, and inspect the handoff.",
+      "Explain which facts a fork should share and which branch-local decisions it must not overwrite."
+    ],
+    "solution": "A valid handoff contains the goal, source-backed findings, provenance and uncertainties. The worker’s permitted tools are enforced separately. A failed reader contributes an error record, while successful evidence remains available for synthesis.",
+    "checks": [
+      {
+        "stem": "What enables a downstream worker to cite a fact correctly?",
+        "options": [
+          "Only the final paragraph.",
+          "An unlabelled confidence number.",
+          "A claim paired with source metadata.",
+          "A list of agent names."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Attribution must survive the handoff at claim level."
+      },
+      {
+        "stem": "Two readers are independent; synthesis needs both. Which order fits?",
+        "options": [
+          "Let synthesis infer the absent reader.",
+          "Run readers together, then provide their results to synthesis.",
+          "Run all three before any reader finishes.",
+          "Serialize readers because synthesis is dependent."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Concurrency is valid for independent work, not missing dependencies."
+      },
+      {
+        "stem": "What should a coordinator assignment emphasize during uncertain research?",
+        "options": [
+          "Outcome and evidence-quality criteria.",
+          "A fixed sequence that forbids follow-up.",
+          "A requirement to always use all tools.",
+          "Only a completion deadline."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Criteria preserve adaptability while defining what a useful result must contain."
+      }
+    ],
+    "summary": "Define worker descriptions for discovery, role instructions for behavior and tool scopes for capability. These are different controls: a good description helps choose a worker, while a restricted executor prevents unrelated actions.",
+    "principle": "Define worker descriptions for discovery, role instructions for behavior and tool scopes for capability. These are different controls: a good description helps choose a worker, while a restricted executor prevents unrelated actions.",
+    "pitfall": "Passing only source titles without the findings needed downstream.",
+    "sourceIds": [
+      "exam",
+      "agents"
+    ]
+  },
+  {
+    "id": "1.4",
+    "title": "Enforce prerequisites and produce useful handoffs",
+    "labId": "support",
+    "theory": "Prompts influence behavior; application checks control what can execute. A support agent can be instructed to verify identity before issuing a refund, yet still propose a refund too early. If the ordering is mandatory, the refund handler must inspect trusted verification state and reject an action that lacks it.\n\nKeep policy inputs separate from model assertions. A model-provided `verified: true` field is not evidence that identity verification occurred. Use state derived from the verified customer lookup, authorized session and order record. Check amount, currency, customer ownership and prior operation status at the execution boundary.\n\nMany customer messages contain more than one concern. Decompose billing, shipping and account-access issues, investigate independent read-only facts in parallel, and synthesize one response. When escalation is required, the human should receive a structured continuation packet rather than be forced to reconstruct the entire conversation.",
+    "example": "The customer has a damaged item and a duplicate billing concern. Look up both facts before recommending a resolution. A request to refund 600 EUR is rejected by a 500 EUR policy gate even if the model argues it is reasonable.\n\n```typescript\nif (!state.customerVerified) return { error: \"verification_required\" };\nif (request.amount > state.policyLimit) return { error: \"human_review\" };\n// Check ownership and idempotency before the write.\n```\n\nEscalation carries customer ID, order ID, confirmed evidence, requested amount, actions already attempted and the precise policy exception. Those facts let an authorized human continue.",
+    "requirementNotes": {
+      "1.4-r1": "Use explicit prerequisite state to reject downstream actions until prior steps succeed. Reading a customer record and verifying that it belongs to the authenticated user are distinct checks; completing one must not silently satisfy the other.",
+      "1.4-r2": "Perform identity and financial-policy validation in the tool handler or an equivalent deterministic gate. Recheck at execution time because a model can propose invalid arguments and prior observations can become stale.",
+      "1.4-r3": "Separate multiple concerns into scoped investigations before combining the resolution. Independent read-only lookups can overlap; dependent writes still need a clear ordering and shared trusted state.",
+      "1.4-r4": "A handoff names the task/customer, evidence, actions, root cause or hypothesis and next recommended action. Explicitly identify what remains unknown and who owns the next step so a human does not repeat completed writes."
+    },
+    "flow": [
+      "Separate concerns",
+      "Verify trusted prerequisites",
+      "Validate policy at execution",
+      "Act or reject with reason",
+      "Hand off verified state"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Prompt guidance",
+        "benefit": "Explains the desired workflow",
+        "cost": "Cannot guarantee policy compliance"
+      },
+      {
+        "choice": "Execution gate",
+        "benefit": "Rejects invalid operations consistently",
+        "cost": "Requires trusted state and policy maintenance"
+      },
+      {
+        "choice": "Structured escalation",
+        "benefit": "Enables safe human continuation",
+        "cost": "Needs concise evidence curation"
+      }
+    ],
+    "pitfalls": [
+      "Trusting a verification boolean supplied by the model.",
+      "Checking policy only after the external write.",
+      "Escalating with a transcript-free message that omits prior actions."
+    ],
+    "exercise": [
+      "Try unverified, authorized and over-limit support requests.",
+      "Demonstrate that changing prompt wording cannot bypass the handler gate.",
+      "Write a human handoff that distinguishes the damaged item from the billing uncertainty."
+    ],
+    "solution": "Only the verified, authorized and within-policy request can reach the write. Above-limit requests receive a non-retryable policy explanation and a handoff. The handoff records any pending charge-status investigation before recommending another financial operation.",
+    "checks": [
+      {
+        "stem": "Which value establishes identity for a refund gate?",
+        "options": [
+          "A previous unrelated customer ID.",
+          "Trusted verification state from the application.",
+          "A model argument claiming verification.",
+          "A polite promise in the prompt."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Authorization must depend on trusted state, not the action proposer’s assertion."
+      },
+      {
+        "stem": "When should a mandatory amount limit be checked?",
+        "options": [
+          "Before executing the refund.",
+          "Only while formatting the final reply.",
+          "After funds have moved.",
+          "Only during model selection."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "A required constraint belongs before the side effect."
+      },
+      {
+        "stem": "What should a human escalation preserve?",
+        "options": [
+          "Only the customer’s emotional tone.",
+          "Only a generic failure label.",
+          "A presumed successful resolution.",
+          "Evidence, attempted actions and unresolved next steps."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "The next actor needs a safe continuation state."
+      }
+    ],
+    "summary": "Use explicit prerequisite state to reject downstream actions until prior steps succeed. Reading a customer record and verifying that it belongs to the authenticated user are distinct checks; completing one must not silently satisfy the other.",
+    "principle": "Use explicit prerequisite state to reject downstream actions until prior steps succeed. Reading a customer record and verifying that it belongs to the authenticated user are distinct checks; completing one must not silently satisfy the other.",
+    "pitfall": "Trusting a verification boolean supplied by the model.",
+    "sourceIds": [
+      "exam",
+      "agents"
+    ]
+  },
+  {
+    "id": "1.5",
+    "title": "Use hooks for interception and normalization",
+    "labId": "support",
+    "theory": "Hooks attach programmatic behavior to lifecycle boundaries. Their purpose can be to authorize an outgoing action, transform a result, add audit metadata or stop an invalid workflow. The important architectural decision is which boundary owns the invariant, not whether the policy is phrased strongly in a prompt.\n\nUse a pre-execution check when a prohibited action must never occur. A post-execution observation cannot undo an unauthorized external write. Use a post-result transformation when inconsistent tool formats should be normalized before the model reasons about them. Preserve original values and units for troubleshooting.\n\nA hook must have an explicit failure policy. If mandatory validation cannot run, failing open silently removes the guarantee. Prefer a structured rejection or review path and record why. Normalization errors should not turn corrupted input into apparently valid facts.",
+    "example": "Two services report delivery time differently: one returns seconds since the Unix epoch; another returns an ISO timestamp. A normalizer converts both to a documented UTC representation, retaining the raw source field.\n\n| Boundary | Action | Reason |\n|---|---|---|\n| Before refund execution | Validate verified identity and amount | Prevent a prohibited side effect |\n| After lookup result | Normalize timestamp/status fields | Give the model consistent observations |\n| Audit output | Retain raw value and source | Make transformation errors diagnosable |",
+    "requirementNotes": {
+      "1.5-r1": "Reject prohibited outgoing tool calls before execution and return an allowed alternative such as escalation. A validation hook should inspect trusted policy context, not merely search arguments for suspicious words.",
+      "1.5-r2": "Normalize each tool’s documented format, units and status codes before passing the observation onward. Preserve raw value, source identity and a transformation error when units are ambiguous; never guess milliseconds versus seconds silently.",
+      "1.5-r3": "Use hooks or handlers for guaranteed execution rules and prompts for preferences and explanation. Test the invariant by proposing violating inputs directly, because a model’s compliant demonstration does not prove the boundary is enforced."
+    },
+    "flow": [
+      "Outgoing request",
+      "Pre-execution validation",
+      "Tool operation",
+      "Result normalization",
+      "Auditable model observation"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Pre-action validation",
+        "benefit": "Prevents forbidden side effects",
+        "cost": "Must be available on every execution path"
+      },
+      {
+        "choice": "Post-result normalization",
+        "benefit": "Simplifies downstream reasoning",
+        "cost": "Can conceal source ambiguity if lossy"
+      },
+      {
+        "choice": "Prompt convention",
+        "benefit": "Flexible guidance",
+        "cost": "Probabilistic compliance only"
+      }
+    ],
+    "pitfalls": [
+      "Using a post-action hook to prevent an action that already happened.",
+      "Guessing timestamp units from numeric magnitude without a documented contract.",
+      "Failing open when a mandatory policy hook errors."
+    ],
+    "exercise": [
+      "Reject an over-limit refund directly through the execution boundary.",
+      "Normalize one ISO and one epoch fixture into the same representation.",
+      "Inject malformed time data and retain a diagnostic result rather than a guessed date."
+    ],
+    "solution": "Pre-execution validation blocks the invalid refund. The normalizer retains raw input and emits a consistent unit only when the source format is known. Unknown units produce an explicit validation failure for correction or review.",
+    "checks": [
+      {
+        "stem": "Which hook timing can prevent an unauthorized write?",
+        "options": [
+          "A check before the write executes.",
+          "A summary after it completes.",
+          "A final-answer formatter.",
+          "A post-hoc sentiment score."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Prevention must happen before the side effect."
+      },
+      {
+        "stem": "What should a timestamp normalizer retain?",
+        "options": [
+          "Only the newly formatted string.",
+          "A guessed local timezone.",
+          "A fabricated missing date.",
+          "Source, units and original value for diagnosis."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "Normalization should improve consistency without erasing provenance."
+      },
+      {
+        "stem": "How can a deterministic gate be tested?",
+        "options": [
+          "Use a longer policy prompt.",
+          "Read only the hook’s name.",
+          "Call it with valid and violating inputs.",
+          "Observe one cooperative model response."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Boundary tests verify the actual invariant independently of model behavior."
+      }
+    ],
+    "summary": "Reject prohibited outgoing tool calls before execution and return an allowed alternative such as escalation. A validation hook should inspect trusted policy context, not merely search arguments for suspicious words.",
+    "principle": "Reject prohibited outgoing tool calls before execution and return an allowed alternative such as escalation. A validation hook should inspect trusted policy context, not merely search arguments for suspicious words.",
+    "pitfall": "Using a post-action hook to prevent an action that already happened.",
+    "sourceIds": [
+      "exam",
+      "agents"
+    ]
+  },
+  {
+    "id": "1.6",
+    "title": "Choose decomposition that fits the uncertainty",
+    "labId": "research",
+    "theory": "Decomposition changes the unit of work. It should make reasoning more focused without losing dependencies. When a task has stable stages, prompt chaining creates useful checkpoints: extract facts, validate them, then format the report. When the path depends on discoveries, an adaptive investigation should revise its own next steps.\n\nLarge code reviews need both local and global reasoning. A per-file pass catches an unsafe branch, missing validation or a resource leak. A separate integration pass asks whether changed interfaces still fit together and whether data flows through wrappers correctly. Neither pass substitutes for the other.\n\nFor an unfamiliar repository, exploration should precede a detailed implementation plan. Find entry points, identify high-impact modules and constraints, then prioritize work. Avoid committing to a long list of file edits before knowing where the relevant behavior lives.",
+    "example": "A legacy billing change modifies a parser, a repository wrapper and an invoice screen. Review the parser for null handling, inspect the wrapper’s exported contract, then trace how the screen consumes the changed result. A file-by-file summary alone will miss a renamed field that breaks the integration.\n\n| Task | Suitable decomposition |\n|---|---|\n| Known extraction/validation/report pipeline | Fixed dependent stages |\n| Unknown production crash | Hypothesis-driven adaptive investigation |\n| Multi-file change | Focused local passes plus integration review |",
+    "requirementNotes": {
+      "1.6-r1": "Choose a chain when inputs and dependency order are predictable. Choose adaptive decomposition when observations can invalidate the next planned step. Adding autonomy to a fixed pipeline increases operational complexity without necessarily improving the result.",
+      "1.6-r2": "Separate local code inspection from a cross-file pass over interfaces, state and data flow. Local correctness does not establish that a producer and consumer agree on the same shape or sequencing.",
+      "1.6-r3": "Map structure and high-impact areas before prioritizing open-ended work. Convert discoveries into a small plan, execute one bounded change and use its tests to decide the next investigation rather than reading or editing everything upfront."
+    },
+    "flow": [
+      "Identify task uncertainty",
+      "Map relevant structure",
+      "Choose chain or adaptive investigation",
+      "Perform focused passes",
+      "Check integration and revise"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Fixed chain",
+        "benefit": "Simple dependency control",
+        "cost": "Brittle when discoveries change the path"
+      },
+      {
+        "choice": "Adaptive plan",
+        "benefit": "Responds to new evidence",
+        "cost": "Needs explicit stopping and quality criteria"
+      },
+      {
+        "choice": "Local + integration review",
+        "benefit": "Covers different defect classes",
+        "cost": "Requires a second deliberate pass"
+      }
+    ],
+    "pitfalls": [
+      "Treating file compilation as proof that cross-file behavior is correct.",
+      "Planning exact edits before locating the relevant implementation.",
+      "Parallelizing stages whose inputs do not exist yet."
+    ],
+    "exercise": [
+      "Classify three tasks as predictable or exploratory and justify the choice.",
+      "Draw the parser-to-screen data path from the research fixture.",
+      "Find one defect a local pass catches and one requiring integration reasoning."
+    ],
+    "solution": "The review keeps local findings separate from contract mismatches. For the exploratory case, the next task follows the strongest evidence rather than a frozen sequence. A completed pass ends with a coverage assessment, not merely a count of reviewed files.",
+    "checks": [
+      {
+        "stem": "Which task best fits adaptive investigation?",
+        "options": [
+          "A fixed three-stage format conversion.",
+          "A known deterministic lint rule.",
+          "A static report template.",
+          "An unfamiliar crash with evolving hypotheses."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "New observations can change what must be investigated next."
+      },
+      {
+        "stem": "What does an integration pass add after local review?",
+        "options": [
+          "Proof that every source is current forever.",
+          "A replacement for all local analysis.",
+          "Checks of cross-file contracts and data flow.",
+          "A repeat of filename listing."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Integration defects can exist even when individual files look valid."
+      },
+      {
+        "stem": "What comes first in an unfamiliar test-coverage project?",
+        "options": [
+          "Generate tests unrelated to observed entry points.",
+          "Map structure and high-impact behavior.",
+          "Write a detailed edit list without reading code.",
+          "Run every worker on every file."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Exploration supplies evidence for prioritization."
+      }
+    ],
+    "summary": "Choose a chain when inputs and dependency order are predictable. Choose adaptive decomposition when observations can invalidate the next planned step. Adding autonomy to a fixed pipeline increases operational complexity without necessarily improving the result.",
+    "principle": "Choose a chain when inputs and dependency order are predictable. Choose adaptive decomposition when observations can invalidate the next planned step. Adding autonomy to a fixed pipeline increases operational complexity without necessarily improving the result.",
+    "pitfall": "Treating file compilation as proof that cross-file behavior is correct.",
+    "sourceIds": [
+      "exam",
+      "agents"
+    ]
+  },
+  {
+    "id": "1.7",
+    "title": "Resume, fork or rebuild session context",
+    "labId": "research",
+    "theory": "A saved conversation is useful only while its evidence remains relevant. Resumption saves the effort of restating a valid investigation; it can also preserve obsolete tool results and assumptions. Decide whether to resume by checking what changed in the task, source files, policies and external evidence.\n\nForking creates independent exploration branches from a common baseline. It is suitable for comparing designs without mixing later reasoning and decisions. A fork should not be treated as a shared workspace ledger: edits and observations after divergence must be tracked and reconciled deliberately.\n\nWhen much of the old analysis is stale, a fresh session with a structured summary is often easier to reason about. Preserve goals, constraints, verified findings, source versions, completed actions and unresolved questions. The summary should distinguish evidence from hypotheses and tell the new session what needs revalidation.",
+    "example": "Yesterday the agent inspected a cache wrapper. Today its invalidation logic changed. Resume only after identifying the changed file and reloading that path. If the entire storage architecture changed, start with a new summary and inspect the new interfaces instead of repeatedly correcting yesterday’s assumptions.\n\n```json\n{\"goal\":\"compare recovery designs\",\"valid_baseline\":\"commit A\",\n \"changed_paths\":[\"cache.ts\"],\"revalidate\":[\"invalidation contract\"],\n \"pending\":[\"measure duplicate-write behavior\"]}\n```",
+    "requirementNotes": {
+      "1.7-r1": "Resume a named session when its objective, evidence and assumptions are mostly valid. Include what changed since the last run so the resumed agent does not confuse remembered observations with current state.",
+      "1.7-r2": "Fork from a documented baseline for independent alternatives. Record the baseline version and each branch’s later decisions; merging conclusions requires comparing evidence, not concatenating two conflicting narratives.",
+      "1.7-r3": "Identify affected paths and reload them when code changes invalidate earlier findings. The agent should also inspect impacted callers when an interface changed, rather than refreshing only the modified file’s name.",
+      "1.7-r4": "Use a fresh session when stale evidence dominates. Inject a concise summary containing constraints, sources, completed operations and open questions, then verify the important facts against current files or systems."
+    },
+    "flow": [
+      "Check baseline freshness",
+      "Resume valid context or summarize",
+      "Fork independent alternatives if needed",
+      "Reload changed evidence",
+      "Reconcile conclusions explicitly"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Resume",
+        "benefit": "Retains useful investigation context",
+        "cost": "Can carry stale assumptions"
+      },
+      {
+        "choice": "Fork",
+        "benefit": "Separates divergent designs",
+        "cost": "Later observations are not automatically reconciled"
+      },
+      {
+        "choice": "Fresh summary",
+        "benefit": "Drops accumulated noise",
+        "cost": "Needs careful preservation of critical facts"
+      }
+    ],
+    "pitfalls": [
+      "Resuming after edits without identifying which observations became stale.",
+      "Mixing two divergent approaches in one mutable narrative.",
+      "Writing a summary that presents unverified hypotheses as facts."
+    ],
+    "exercise": [
+      "Record a baseline and compare it with a changed-file fixture.",
+      "Choose resume or fresh-summary recovery for a small edit and a major rewrite.",
+      "Create two fork assignments with explicit independent outputs."
+    ],
+    "solution": "The small edit uses targeted reloads in a resumed investigation. The major rewrite uses a fresh summary and new inspection. Each fork names its baseline, evidence and recommendation so later synthesis can compare them without assuming shared later state.",
+    "checks": [
+      {
+        "stem": "When is resumption most appropriate?",
+        "options": [
+          "The task changed to an unrelated goal.",
+          "No evidence was recorded.",
+          "Prior context remains mostly valid.",
+          "Every prior source has become obsolete."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Resumption is useful when it preserves relevant context rather than stale assumptions."
+      },
+      {
+        "stem": "What should follow a change to previously inspected code?",
+        "options": [
+          "Delete all stated constraints.",
+          "Identify affected evidence and reload relevant paths.",
+          "Assume prior tool results update themselves.",
+          "Increase only the output token limit."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Context does not refresh automatically when external state changes."
+      },
+      {
+        "stem": "What belongs in a fresh-session summary?",
+        "options": [
+          "Verified state, constraints and unresolved work.",
+          "Only the last greeting.",
+          "An assertion that every hypothesis is proved.",
+          "Two incompatible branch conclusions without provenance."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "A useful summary preserves the facts needed for safe continuation."
+      }
+    ],
+    "summary": "Resume a named session when its objective, evidence and assumptions are mostly valid. Include what changed since the last run so the resumed agent does not confuse remembered observations with current state.",
+    "principle": "Resume a named session when its objective, evidence and assumptions are mostly valid. Include what changed since the last run so the resumed agent does not confuse remembered observations with current state.",
+    "pitfall": "Resuming after edits without identifying which observations became stale.",
+    "sourceIds": [
+      "exam",
+      "agents"
+    ]
+  },
+  {
+    "id": "2.1",
+    "title": "Write tool contracts the model can distinguish",
+    "labId": "mcp",
+    "theory": "A tool contract tells the agent what an operation does, when it is appropriate and what it changes. Names, descriptions and schemas are part of the decision interface, not decorative API documentation. If two tools sound interchangeable, the model has to infer a distinction that the application designer failed to express.\n\nDescribe inputs precisely: identifiers versus free-text queries, allowed units, optional filters and relevant limits. Describe outputs and side effects just as carefully. A lookup that returns an existing order is different from a search across orders, and neither should imply it can issue a refund. Keep business authorization in the implementation even when the description explains it.\n\nWhen routing is poor, inspect the entire instruction environment. A system prompt may associate a keyword with a broad tool and override a carefully written description. Improve the contract and evaluate selection on representative ambiguous requests before assuming a different model will repair an unclear interface.",
+    "example": "Replace `process_data` with distinguishable operations:\n\n| Tool | Use when | Boundary |\n|---|---|---|\n| `lookup_order` | A known unique order ID is available | Read-only; no refunds |\n| `search_orders` | A customer needs to find an order | Search filters; possibly many results |\n| `request_refund` | An authorized order is eligible | Executes a policy-checked write |\n\nA useful description includes an example of a valid identifier and explains that a customer name is not that identifier. The schema validates required fields; the handler validates ownership and policy.",
+    "requirementNotes": {
+      "2.1-r1": "Document purpose, input/output shape, examples, units, side effects and edge cases. A tool description should help select an operation before the call; a schema should reject malformed input, and the handler should check business meaning.",
+      "2.1-r2": "Split a generic tool when its modes conceal fundamentally different capabilities. Renaming two equivalent descriptions without clarifying boundaries will not fix overlapping responsibilities. Give each operation a narrow, testable contract.",
+      "2.1-r3": "Evaluate confusion using representative requests and a selection matrix. Record which intended tool the model picked and whether arguments were appropriate. Fix systematic ambiguity in descriptions before spending effort on a model upgrade.",
+      "2.1-r4": "Read system instructions alongside descriptions. A rule such as “always use analyze_content for reports” can misroute a document extraction request even when another tool has the correct schema. Remove misleading keyword associations and retest."
+    },
+    "flow": [
+      "User intent",
+      "Distinct operation description",
+      "Schema validation",
+      "Business validation",
+      "Structured result"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Narrow tools",
+        "benefit": "Clear selection and validation",
+        "cost": "More explicit interfaces to maintain"
+      },
+      {
+        "choice": "Generic mode-based tool",
+        "benefit": "Small surface area",
+        "cost": "Hidden capabilities and ambiguous routing"
+      },
+      {
+        "choice": "Contract evaluation set",
+        "benefit": "Measures real confusion",
+        "cost": "Needs representative ambiguous cases"
+      }
+    ],
+    "pitfalls": [
+      "Treating schema-valid arguments as proof of authorized business intent.",
+      "Using different names with effectively identical descriptions.",
+      "Upgrading the model before diagnosing overlapping contracts."
+    ],
+    "exercise": [
+      "Write contracts for a lookup and a search with distinct boundaries.",
+      "Create five ambiguous requests and record the intended tool.",
+      "Introduce a misleading system keyword rule and explain the resulting routing error."
+    ],
+    "solution": "The lookup accepts a unique order ID and returns one record; search accepts filters and returns a collection. Neither operation performs refunds. Evaluation examples include both known-ID and discovery requests so the intended boundary is measurable.",
+    "checks": [
+      {
+        "stem": "An agent confuses lookup and search. What should be inspected first?",
+        "options": [
+          "Only the UI button colors.",
+          "Their purposes, descriptions and input boundaries.",
+          "Only the response length.",
+          "Only the model price."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Selection quality depends on distinguishable contracts."
+      },
+      {
+        "stem": "What does a read-only tool description need to disclose?",
+        "options": [
+          "What it returns and that it performs no writes.",
+          "A promise that every result is current forever.",
+          "Permission to execute unrelated mutations.",
+          "Only the function name."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Side effects and result semantics guide safe tool selection."
+      },
+      {
+        "stem": "Why inspect the system prompt during a routing failure?",
+        "options": [
+          "It replaces all execution authorization.",
+          "It guarantees correct arguments.",
+          "It makes schema validation unnecessary.",
+          "Its keyword rules may contradict tool boundaries."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "The model reasons from the complete instruction environment."
+      }
+    ],
+    "summary": "Document purpose, input/output shape, examples, units, side effects and edge cases. A tool description should help select an operation before the call; a schema should reject malformed input, and the handler should check business meaning.",
+    "principle": "Document purpose, input/output shape, examples, units, side effects and edge cases. A tool description should help select an operation before the call; a schema should reject malformed input, and the handler should check business meaning.",
+    "pitfall": "Treating schema-valid arguments as proof of authorized business intent.",
+    "sourceIds": [
+      "exam",
+      "tools"
+    ]
+  },
+  {
+    "id": "2.2",
+    "title": "Return errors that support the right recovery",
+    "labId": "mcp",
+    "theory": "An agent needs to know whether a failed call can succeed if retried. A generic “operation failed” removes the distinction between an outage, a malformed identifier, an expired credential and a policy refusal. The result should carry a stable category, retryability, safe human-readable context and any useful partial result.\n\nSeparate MCP’s error indication from the business payload schema. The protocol’s `isError` signals a tool failure; application metadata describes the reason. Do not copy one service’s arbitrary field names into every integration and assume they are protocol requirements. Agree on a consistent internal error contract and adapt provider errors into it.\n\nLocal workers can recover from bounded transient failures. They should propagate unresolved failures with what was attempted, why recovery stopped and which findings remain usable. A valid query returning zero records is a success with an empty collection, not an outage. This distinction prevents false conclusions about missing data.",
+    "example": "Compare two responses:\n\n```json\n{\"isError\":true,\"category\":\"transient\",\"retryable\":true,\n \"message\":\"Document service timed out\",\"attempts\":2,\"partialResults\":[]}\n```\n\n```json\n{\"isError\":false,\"records\":[],\"query\":\"customer-17\"}\n```\n\nThe first can justify a bounded retry. The second says that this successful query found no matches. Neither proves that the global document collection is empty.",
+    "requirementNotes": {
+      "2.2-r1": "Return a protocol-level failure indication and a structured internal reason. Include a stable category, a retryable decision and a safe description. Avoid exposing credentials, stack traces with secrets or raw backend internals in model-visible results.",
+      "2.2-r2": "Treat timeouts, invalid input, business rules and authentication/permission problems separately. Only retry errors that can plausibly change without bypassing a requirement; correcting an identifier is different from repeating the same invalid request.",
+      "2.2-r3": "A worker should consume its bounded transient retry allowance locally and then return partial findings and attempts to the coordinator. This preserves useful work while preventing several layers from multiplying retries invisibly.",
+      "2.2-r4": "A policy rejection is normally non-retryable for the same request. Return the actual restriction and an authorized next path, such as a human exception review, rather than asking the model to invent an argument that passes.",
+      "2.2-r5": "Keep “no matches” separate from “could not search.” An unavailable service is an evidence gap. An empty successful search is an observation about the specific query and scope, not a proof of universal absence."
+    },
+    "flow": [
+      "Call outcome",
+      "Success including empty / categorized error",
+      "Bounded local recovery",
+      "Partial result + attempted actions",
+      "Coordinator next step"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Structured error contract",
+        "benefit": "Supports targeted recovery",
+        "cost": "Requires adapters for heterogeneous services"
+      },
+      {
+        "choice": "Local retries",
+        "benefit": "Contain transient failures",
+        "cost": "Need a shared total budget"
+      },
+      {
+        "choice": "Partial results",
+        "benefit": "Preserve useful evidence",
+        "cost": "Require explicit incompleteness labels"
+      }
+    ],
+    "pitfalls": [
+      "Returning an empty successful list when the service was inaccessible.",
+      "Retrying a deterministic policy denial unchanged.",
+      "Dropping successful findings when one request fails."
+    ],
+    "exercise": [
+      "Run the MCP fixture with an empty result and a timeout.",
+      "Classify invalid input, denied access and policy refusal separately.",
+      "Write the coordinator payload after the final retry fails."
+    ],
+    "solution": "The empty result stays successful and query-scoped. The timeout uses a bounded retry and then reports unavailable evidence. The denial and policy cases stop that operation and return permitted alternatives with partial state.",
+    "checks": [
+      {
+        "stem": "A successful search returns no records. What is known?",
+        "options": [
+          "The query found no matches in its searched scope.",
+          "The service definitely timed out.",
+          "The entire database contains no records.",
+          "Credentials must be invalid."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "A scoped empty result is a valid observation."
+      },
+      {
+        "stem": "A refund violates a fixed policy window. What recovery fits?",
+        "options": [
+          "Retry identical arguments indefinitely.",
+          "Convert the denial to success with no records.",
+          "Change the policy inside the prompt.",
+          "Return a non-retryable policy reason and allowed next path."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "A repeated identical request cannot repair a deterministic business restriction."
+      },
+      {
+        "stem": "What should a failed worker preserve for its coordinator?",
+        "options": [
+          "Only its intended final conclusion.",
+          "A fabricated complete answer.",
+          "Attempts, failure category and useful partial results.",
+          "Only a generic failure string."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Structured recovery context lets the coordinator continue intelligently."
+      }
+    ],
+    "summary": "Return a protocol-level failure indication and a structured internal reason. Include a stable category, a retryable decision and a safe description. Avoid exposing credentials, stack traces with secrets or raw backend internals in model-visible results.",
+    "principle": "Return a protocol-level failure indication and a structured internal reason. Include a stable category, a retryable decision and a safe description. Avoid exposing credentials, stack traces with secrets or raw backend internals in model-visible results.",
+    "pitfall": "Returning an empty successful list when the service was inaccessible.",
+    "sourceIds": [
+      "exam",
+      "tools"
+    ]
+  },
+  {
+    "id": "2.3",
+    "title": "Scope capabilities and choose tool behavior deliberately",
+    "labId": "mcp",
+    "theory": "Tool availability changes the agent’s decision space. A specialist with many unrelated capabilities must distinguish more possible actions and may choose a tool that does not belong to its role. Grant the capabilities needed to complete the assignment and route unusual cross-role work through an observable coordinator.\n\nScope is about both availability and argument constraints. A generic fetch operation may accept arbitrary destinations; a document loader can validate an allowed catalog identifier and return typed evidence. A narrow interface reduces accidental misuse, but authorization still belongs to the host and backend.\n\nTool-choice controls influence whether and which tool the model selects. Automatic choice allows a normal text response; required unspecified selection asks for some available tool; a named choice targets one operation. Support depends on the selected model and features. Forced selection does not prove that the argument values are true or authorized.",
+    "example": "An extraction workflow must obtain metadata before enrichment. Where supported, a named extraction choice ensures the next response targets that operation. The host validates the returned values and only then enables enrichment. On configurations that reject forced selection, use a supported structured-output path plus a deterministic prerequisite gate rather than assuming a prompt is equivalent.\n\n| Capability | Research worker | Synthesis worker |\n|---|---|---|\n| Search public documents | Yes | Route through coordinator |\n| Read provided findings | Yes | Yes |\n| Verify a cited fact | Yes | Narrow read-only helper |\n| Modify payments | No | No |",
+    "requirementNotes": {
+      "2.3-r1": "Give specialists a small relevant capability set and test requests near the role boundary. A synthesis worker generally needs evidence access, not all the retrieval and mutation tools used elsewhere in the system.",
+      "2.3-r2": "A narrow verification helper can handle frequent fact checks without granting the full search/write surface. Escalate complex requests to the coordinator so exceptional delegation remains observable instead of gradually broadening every role.",
+      "2.3-r3": "Validate destinations, identifiers and query scope inside purpose-specific tools. Replacing an unrestricted URL fetcher with a catalog-based loader can enforce accepted document locations and preserve the source identity automatically.",
+      "2.3-r4": "Understand the conceptual difference between auto, required unspecified and named tool selection. Check the current model documentation before using forced modes: exam terminology is not a guarantee of universal runtime support.",
+      "2.3-r5": "When a supported named tool choice establishes the next extraction step, still validate its result before dependent enrichment. The application gate establishes ordering; a tool-choice setting alone does not establish semantic correctness."
+    },
+    "flow": [
+      "Assign role",
+      "Expose constrained capabilities",
+      "Select supported tool mode",
+      "Validate result and prerequisite",
+      "Continue dependent work"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Least capability",
+        "benefit": "Reduces selection noise and exposure",
+        "cost": "Exceptions need deliberate routing"
+      },
+      {
+        "choice": "Narrow verification helper",
+        "benefit": "Efficient common fact checking",
+        "cost": "Must not become a generic back door"
+      },
+      {
+        "choice": "Forced supported choice",
+        "benefit": "Controls the next requested tool",
+        "cost": "Does not validate business meaning"
+      }
+    ],
+    "pitfalls": [
+      "Giving a synthesis role mutation tools merely because another worker uses them.",
+      "Assuming forced tool choice guarantees factual arguments.",
+      "Teaching an API setting as supported by every model."
+    ],
+    "exercise": [
+      "Create separate researcher and synthesizer capability lists.",
+      "Reject an external URL outside the document catalog.",
+      "Explain the validation boundary between metadata extraction and enrichment."
+    ],
+    "solution": "The worker only sees the capabilities needed for its role. The loader rejects out-of-catalog requests. Enrichment runs after an application-validated metadata result, regardless of which supported model mechanism produced that result.",
+    "checks": [
+      {
+        "stem": "What is the best default capability set for a synthesis worker?",
+        "options": [
+          "Every search and write tool in the application.",
+          "Only a payment operation.",
+          "A generic administrator credential.",
+          "Evidence access and narrowly scoped verification."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "Role-specific capabilities reduce irrelevant choices."
+      },
+      {
+        "stem": "What does a forced supported tool choice establish?",
+        "options": [
+          "That the user is authorized for the action.",
+          "That execution cannot fail.",
+          "Which tool is requested next.",
+          "That every argument is factually correct."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Tool selection and semantic/authorization checks solve different problems."
+      },
+      {
+        "stem": "Why replace arbitrary URL fetch with a catalog loader?",
+        "options": [
+          "To make missing evidence appear successful.",
+          "To validate destination scope and preserve document identity.",
+          "To remove all need for permissions.",
+          "To force every worker to browse freely."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "A constrained contract can enforce useful input boundaries."
+      }
+    ],
+    "summary": "Give specialists a small relevant capability set and test requests near the role boundary. A synthesis worker generally needs evidence access, not all the retrieval and mutation tools used elsewhere in the system.",
+    "principle": "Give specialists a small relevant capability set and test requests near the role boundary. A synthesis worker generally needs evidence access, not all the retrieval and mutation tools used elsewhere in the system.",
+    "pitfall": "Giving a synthesis role mutation tools merely because another worker uses them.",
+    "sourceIds": [
+      "exam",
+      "tools"
+    ]
+  },
+  {
+    "id": "2.4",
+    "title": "Integrate MCP servers and expose discoverable context",
+    "labId": "mcp",
+    "theory": "MCP standardizes how an application connects model-facing tools and contextual data to external systems. The host owns the user experience and permission boundary, a client maintains a connection, and a server exposes capabilities. The model still performs inference through its model interface; MCP does not replace that interface.\n\nUse the primitive that expresses the intended interaction. Tools perform operations, resources provide contextual content, and prompts offer reusable templates. A resource catalog can reveal which schemas or documents exist without forcing the agent to execute repeated exploratory searches. Server discovery makes capabilities available, but clear descriptions remain necessary for useful selection.\n\nConfiguration scope should match ownership. A shared team integration belongs in versioned project configuration with credentials supplied by the environment. A developer’s experimental server belongs in personal configuration. Inspect an existing maintained integration before writing a custom server for a standard service; custom code is most valuable where the workflow is genuinely team-specific.",
+    "example": "The lab exposes a documentation catalog as a resource and a `lookup_document` tool that accepts only known IDs. It exercises a real MCP client/server connection locally without a paid model call.\n\n```json\n{\"mcpServers\":{\"team-docs\":{\"command\":\"node\",\"args\":[\"docs-server.js\"],\n \"env\":{\"DOCS_TOKEN\":\"${DOCS_TOKEN}\"}}}}\n```\n\nThis illustrates project-scoped environment expansion; it is not a place to paste a live token. The live configuration must follow the installed client version and transport requirements.",
+    "requirementNotes": {
+      "2.4-r1": "Place shared server configuration in project scope and personal experiments in user scope. Teammates should receive the server declaration through version control, while each environment supplies its own authorized access.",
+      "2.4-r2": "Reference environment-provided secrets instead of committing credentials. Keep logs and model-visible error payloads free of secrets too; avoiding the repository alone does not prevent accidental disclosure.",
+      "2.4-r3": "Understand connection-time capability discovery and its version-dependent limits. Descriptions should explain the server’s specialized output so the agent can choose it over a less capable generic content search.",
+      "2.4-r4": "Expose useful catalogs and schemas as resources. A concise hierarchy of document IDs or database tables lets an agent choose a relevant lookup, reducing blind exploratory calls without pretending all underlying data is already in context.",
+      "2.4-r5": "Evaluate maintained standard-service integrations for compatibility, permissions and support before custom implementation. Build a custom server for domain-specific contracts, normalization or policy boundaries that generic integrations cannot supply."
+    },
+    "flow": [
+      "Host permission boundary",
+      "MCP client connection",
+      "Server discovery",
+      "Resources + tools + prompts",
+      "Validated contextual operation"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Project configuration",
+        "benefit": "Repeatable shared setup",
+        "cost": "Secrets and local prerequisites stay external"
+      },
+      {
+        "choice": "Resource catalog",
+        "benefit": "Efficient context discovery",
+        "cost": "Catalog freshness must be maintained"
+      },
+      {
+        "choice": "Custom server",
+        "benefit": "Fits domain-specific constraints",
+        "cost": "Adds maintenance and protocol responsibility"
+      }
+    ],
+    "pitfalls": [
+      "Committing a token in project MCP configuration.",
+      "Using an operation when a read-only context resource would suffice.",
+      "Assuming connection discovery makes all tools equally well understood."
+    ],
+    "exercise": [
+      "Run the local MCP catalog and inspect its resources and tools.",
+      "Look up a valid document ID and reject an out-of-catalog identifier.",
+      "Separate the team server declaration from a developer-specific experimental server."
+    ],
+    "solution": "The catalog is read-only contextual data, and lookup is a constrained operation. Project configuration is shareable, but secrets remain local. The offline client demonstrates protocol interaction independently of an external model account.",
+    "checks": [
+      {
+        "stem": "Which MCP primitive naturally exposes a schema catalog?",
+        "options": [
+          "A payment mutation.",
+          "An API replacement.",
+          "A resource.",
+          "A model weight file."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Resources provide contextual information."
+      },
+      {
+        "stem": "Where should team-wide MCP declarations live?",
+        "options": [
+          "Inside every model response.",
+          "Versioned project configuration with external credentials.",
+          "Only one developer’s personal config.",
+          "In a committed production token."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Shared declarations and secret provisioning have different ownership."
+      },
+      {
+        "stem": "When is a custom MCP server especially justified?",
+        "options": [
+          "A specialized workflow needs contracts standard integrations do not provide.",
+          "Whenever any maintained integration exists.",
+          "Only to rename a generic function without changing boundaries.",
+          "To avoid documenting outputs."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Custom code should solve a concrete integration requirement."
+      }
+    ],
+    "summary": "Place shared server configuration in project scope and personal experiments in user scope. Teammates should receive the server declaration through version control, while each environment supplies its own authorized access.",
+    "principle": "Place shared server configuration in project scope and personal experiments in user scope. Teammates should receive the server declaration through version control, while each environment supplies its own authorized access.",
+    "pitfall": "Committing a token in project MCP configuration.",
+    "sourceIds": [
+      "exam",
+      "tools",
+      "mcp"
+    ]
+  },
+  {
+    "id": "2.5",
+    "title": "Explore and edit repositories with the right tools",
+    "labId": "configuration",
+    "theory": "Repository work has two different search questions: where are matching paths, and where does particular content occur? Path-pattern search finds files by name or extension. Content search finds symbols, messages and imports inside those files. Choosing the right starting point reduces both missed evidence and unnecessary context.\n\nBuild understanding incrementally. Locate a likely entry point, read its surrounding code, follow imports and inspect the relevant caller or callee. Loading every file upfront is expensive and can dilute attention. Search results are pointers into evidence, not a substitute for reading the branch or contract that matters.\n\nEditing requires a current, unambiguous target. A small uniquely anchored modification is suitable when the context is known. If an edit tool cannot match uniquely, read the current file and choose a more precise anchor or a controlled full-file replacement. Never interpret an ambiguous match as permission to modify every occurrence.",
+    "example": "To investigate a failing Swift test, find test paths with `**/*Tests.swift`, search their contents for the failing symbol, then follow exported aliases into the implementation. A wrapper may export `loadAccount` while calling an internal `fetchProfile`, so searching only one name will miss part of the path.\n\n| Question | Tool pattern |\n|---|---|\n| Which files end with Tests.swift? | Glob/path matching |\n| Where is fetchProfile called? | Grep/content search |\n| Which branch handles null? | Read surrounding implementation |\n| How can this exact guard change? | Uniquely anchored Edit |",
+    "requirementNotes": {
+      "2.5-r1": "Use path patterns for names/extensions and content search for symbols, errors or call sites. Confirm each hit’s surrounding context; a match in a comment or fixture is not automatically an executable call.",
+      "2.5-r2": "Use targeted edits for a unique known span and full reads/writes when replacing a complete current file is necessary. A write operation should preserve unrelated content and be followed by a diff and relevant tests.",
+      "2.5-r3": "After a non-unique edit failure, inspect the current file instead of broadening the replacement blindly. Select a unique anchor or construct a controlled full-file result, then verify the exact changed locations.",
+      "2.5-r4": "Follow relevant entry points and imports progressively. Summarize findings and preserve path/line references so later phases can reload evidence without accumulating an entire repository in the main context.",
+      "2.5-r5": "Trace exports, aliases and wrappers deliberately. Record each visible name, search its callers, then follow the implementation name. This catches usages hidden behind adapters and avoids a false “no callers” conclusion."
+    },
+    "flow": [
+      "Find paths or content",
+      "Read relevant surrounding code",
+      "Trace aliases and dependencies",
+      "Edit an unambiguous target",
+      "Inspect diff and test"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Targeted search",
+        "benefit": "Efficient relevant context",
+        "cost": "Queries can miss aliases"
+      },
+      {
+        "choice": "Unique anchored edit",
+        "benefit": "Limits accidental scope",
+        "cost": "Needs current reliable anchors"
+      },
+      {
+        "choice": "Full-file replacement",
+        "benefit": "Handles complex controlled edits",
+        "cost": "Can overwrite unrelated changes if stale"
+      }
+    ],
+    "pitfalls": [
+      "Using filename search to find a symbol that appears only inside files.",
+      "Replacing all occurrences after an ambiguous targeted edit.",
+      "Concluding a function is unused without tracing exported aliases."
+    ],
+    "exercise": [
+      "Locate a test by path, then search for the symbol inside it.",
+      "Trace a wrapper export to its underlying implementation.",
+      "Resolve a deliberately ambiguous edit without changing unrelated code."
+    ],
+    "solution": "The correct investigation distinguishes path discovery from content evidence. The edit is scoped to a verified current span, followed by a diff. Alias tracing supplies the missing caller path that a single-symbol search would overlook.",
+    "checks": [
+      {
+        "stem": "You need files matching **/*.test.ts. What search fits?",
+        "options": [
+          "A model temperature change.",
+          "Path-pattern search.",
+          "Content search for the literal filename pattern.",
+          "A write operation."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "The condition is about file paths, not content."
+      },
+      {
+        "stem": "An edit matches three spans. What should happen?",
+        "options": [
+          "Read current context and choose an unambiguous change.",
+          "Replace all three automatically.",
+          "Assume the first match is always intended.",
+          "Discard the file’s other changes."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Ambiguity must be resolved from current evidence."
+      },
+      {
+        "stem": "Why search exported aliases as well as an internal function name?",
+        "options": [
+          "Aliases prove no callers exist.",
+          "Imports automatically refresh old tool results.",
+          "A wrapper changes all source references into filenames.",
+          "Callers may use the wrapper’s public name."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "Public and internal names can differ across modules."
+      }
+    ],
+    "summary": "Use path patterns for names/extensions and content search for symbols, errors or call sites. Confirm each hit’s surrounding context; a match in a comment or fixture is not automatically an executable call.",
+    "principle": "Use path patterns for names/extensions and content search for symbols, errors or call sites. Confirm each hit’s surrounding context; a match in a comment or fixture is not automatically an executable call.",
+    "pitfall": "Using filename search to find a symbol that appears only inside files.",
+    "sourceIds": [
+      "exam",
+      "tools"
+    ]
+  },
+  {
+    "id": "3.1",
+    "title": "Place project instructions in the correct scope",
+    "labId": "configuration",
+    "theory": "Instruction files are part of the development environment. Their location determines who receives the guidance and which work it applies to. Personal preferences belong to the user; shared engineering standards belong to versioned project scope; localized conventions can live near the relevant directory or in focused rule files.\n\nA long instruction file is not automatically a strong one. Universal standards, domain-specific details and rare workflow instructions compete for context. Keep always-needed rules concise and move specialized procedures into the appropriate module or on-demand skill. Use imports to reference maintained guidance instead of copying slightly different versions across packages.\n\nWhen behavior differs between teammates, inspect loaded memory rather than adding stronger wording. A convention in one developer’s home directory will not arrive with a repository clone. Scope and loading are observable configuration questions; prompts cannot compensate for a file that never entered the session.",
+    "example": "A team wants Swift testing conventions shared across packages. Put general standards in project `CLAUDE.md` and test-specific rules under `.claude/rules/`. A developer may keep a personal explanation preference in `~/.claude/CLAUDE.md` without forcing that preference onto teammates.\n\n| Guidance | Owner and scope |\n|---|---|\n| Build and test commands | Shared project |\n| Package-specific API conventions | Relevant directory/imported file |\n| Personal prose preference | User-level |\n| Rare audit procedure | On-demand skill |",
+    "requirementNotes": {
+      "3.1-r1": "Distinguish personal, project and directory guidance by who needs it and where it applies. Project instructions may be rooted in supported project locations; the current documentation explains exact discovery behavior. Scope is not merely a precedence memorization exercise.",
+      "3.1-r2": "Version team standards with the repository so new contributors receive them. A local home-directory file can influence one person’s session but cannot be treated as evidence that the whole team has the same instructions.",
+      "3.1-r3": "Use imports and focused rule files to keep guidance maintainable. Reference one authoritative standards document and avoid large copied blocks that drift. Conditional rules and skills can keep specialized material out of unrelated work.",
+      "3.1-r4": "Inspect which memory files are loaded when conventions appear absent or contradictory. Check paths, scope and imports before modifying the wording. Reproduce the issue from a teammate’s environment or a clean fixture configuration."
+    },
+    "flow": [
+      "Identify audience and scope",
+      "Place shared standards in repository",
+      "Import focused guidance",
+      "Inspect loaded memory",
+      "Verify in a clean team fixture"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Personal memory",
+        "benefit": "Supports individual preferences",
+        "cost": "Does not distribute team standards"
+      },
+      {
+        "choice": "Shared project file",
+        "benefit": "Repeatable team conventions",
+        "cost": "Needs review and maintenance"
+      },
+      {
+        "choice": "Modular imports",
+        "benefit": "Reduces duplication",
+        "cost": "References and scope must stay correct"
+      }
+    ],
+    "pitfalls": [
+      "Assuming user-level memory is shared through version control.",
+      "Making one enormous always-loaded file for every rare procedure.",
+      "Treating a missing instruction as a model-compliance problem before checking scope."
+    ],
+    "exercise": [
+      "Classify five conventions as personal, project, directory or skill guidance.",
+      "Move a team test convention from personal scope into the fixture project.",
+      "Inspect the final configuration and explain which files a clean teammate receives."
+    ],
+    "solution": "The repository contains shared build/testing rules, while personal style remains outside it. Imports point to maintained topic files. The clean configuration demonstrates distribution and loading instead of merely showing that one existing session remembers the rule.",
+    "checks": [
+      {
+        "stem": "A teammate misses a rule stored in your home directory. What fixes distribution?",
+        "options": [
+          "Put the shared standard in versioned project scope.",
+          "Increase the prompt emphasis.",
+          "Rename the API key.",
+          "Assume memory files are synchronized automatically."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Personal files do not arrive with the repository."
+      },
+      {
+        "stem": "What is a useful first diagnostic for inconsistent conventions?",
+        "options": [
+          "Rewrite every source file.",
+          "Disable all project guidance.",
+          "Change unrelated model settings.",
+          "Inspect loaded memory files and their scope."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "First establish whether the expected instructions were loaded."
+      },
+      {
+        "stem": "Why use focused imports and rules?",
+        "options": [
+          "To hide test requirements from collaborators.",
+          "To replace CI enforcement entirely.",
+          "To maintain relevant guidance without duplicated monoliths.",
+          "To guarantee all business actions are authorized."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Instruction organization improves relevance; enforcement remains separate."
+      }
+    ],
+    "summary": "Distinguish personal, project and directory guidance by who needs it and where it applies. Project instructions may be rooted in supported project locations; the current documentation explains exact discovery behavior. Scope is not merely a precedence memorization exercise.",
+    "principle": "Distinguish personal, project and directory guidance by who needs it and where it applies. Project instructions may be rooted in supported project locations; the current documentation explains exact discovery behavior. Scope is not merely a precedence memorization exercise.",
+    "pitfall": "Assuming user-level memory is shared through version control.",
+    "sourceIds": [
+      "exam",
+      "memory"
+    ]
+  },
+  {
+    "id": "3.2",
+    "title": "Create reusable commands and isolated skills",
+    "labId": "configuration",
+    "theory": "A skill packages a repeatable workflow with instructions and invocation metadata. It is suitable for a code review, architectural audit or domain-specific transformation that is useful on demand. Universal project conventions should remain in always-available guidance instead of being repeated inside every skill.\n\nChoose scope and names deliberately. Team skills belong in the repository; personal variants should use distinct names so a local preference does not silently alter the shared workflow. A useful description explains when to invoke the skill. An argument hint explains the expected target, but neither proves that a required argument is valid.\n\nVerbose exploration can run in an isolated context and return a concise report. Tool settings need careful interpretation: current `allowed-tools` grants preapproval under the permission system rather than universally prohibiting other tools. Mandatory prohibitions require actual permission restrictions and execution controls.",
+    "example": "An illustrative review skill:\n\n```markdown\n---\nname: review-contracts\ndescription: Review a change for interface and validation defects.\ncontext: fork\nallowed-tools: Read Grep Glob\nargument-hint: \"[changed paths]\"\n---\nReport concrete defects with file, location, evidence and suggested correction.\n```\n\nThis limits the intended workflow to evidence-based review, but its preapproval metadata is not the final authorization boundary. Test the skill’s instructions separately from the host’s enforced permissions.",
+    "requirementNotes": {
+      "3.2-r1": "Put shared commands/skills in project scope and personal variants under user scope with different names. Clear names prevent collaborators from accidentally invoking a locally customized workflow with materially different criteria.",
+      "3.2-r2": "Use skills for task-specific procedures and project instructions for universal standards. Repeating every workflow in always-loaded context increases noise and makes it harder to determine which rules are relevant.",
+      "3.2-r3": "Write a description that identifies the task and an argument hint that documents the target. Validate missing or malformed input in the workflow; a hint is guidance, not a schema or permission check.",
+      "3.2-r4": "Use an isolated context for verbose discovery when supported and supply explicit findings back to the main conversation. Isolation reduces accumulated exploration noise, but it does not excuse an incomplete or uncited handoff.",
+      "3.2-r5": "Distinguish preapproval from prohibition. The installed version’s permission settings govern unlisted tools and denied actions; use explicit supported restrictions and programmatic gates for actions that must remain unavailable."
+    },
+    "flow": [
+      "Choose team or personal scope",
+      "Define invocation and target",
+      "Use isolated discovery when useful",
+      "Apply actual permission boundary",
+      "Return actionable findings"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "On-demand skill",
+        "benefit": "Reusable specialized procedure",
+        "cost": "Needs discoverable invocation metadata"
+      },
+      {
+        "choice": "Always-loaded instruction",
+        "benefit": "Reliable universal convention",
+        "cost": "Can consume unnecessary context"
+      },
+      {
+        "choice": "Forked exploration",
+        "benefit": "Keeps main context focused",
+        "cost": "Needs explicit useful result handoff"
+      }
+    ],
+    "pitfalls": [
+      "Treating allowed-tools as a universal deny list.",
+      "Giving a personal variant the same ambiguous name as a shared skill.",
+      "Returning a verbose exploration log without actionable findings."
+    ],
+    "exercise": [
+      "Create a shared review skill and a distinctly named personal variant.",
+      "Inspect how a forked workflow reports evidence back to its caller.",
+      "Explain which permission mechanism actually blocks a prohibited write."
+    ],
+    "solution": "The shared skill has a clear description and target hint, produces concise cited findings and runs with actual execution restrictions. Its personal counterpart remains separately named. Tool preapproval is documented without claiming that it blocks every unlisted operation.",
+    "checks": [
+      {
+        "stem": "What does allowed-tools primarily grant in current skill behavior?",
+        "options": [
+          "A universal prohibition of every unlisted tool.",
+          "Permission to bypass all deny rules.",
+          "Proof that all output is correct.",
+          "Preapproval under the permission system."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "Current permission semantics distinguish preapproval from hard restrictions."
+      },
+      {
+        "stem": "Which instruction belongs in an on-demand skill?",
+        "options": [
+          "A production API secret.",
+          "A mandatory backend authorization rule.",
+          "A specialized repository audit procedure.",
+          "A universal language convention needed in every change."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Skills package task-specific workflows; universal standards and enforcement have other homes."
+      },
+      {
+        "stem": "What should an isolated review return?",
+        "options": [
+          "A report based on unavailable parent memory.",
+          "Concrete findings with locations and evidence.",
+          "Only the internal exploration transcript.",
+          "A statement that all files must be wrong."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Isolation is useful when the caller receives a focused actionable result."
+      }
+    ],
+    "summary": "Put shared commands/skills in project scope and personal variants under user scope with different names. Clear names prevent collaborators from accidentally invoking a locally customized workflow with materially different criteria.",
+    "principle": "Put shared commands/skills in project scope and personal variants under user scope with different names. Clear names prevent collaborators from accidentally invoking a locally customized workflow with materially different criteria.",
+    "pitfall": "Treating allowed-tools as a universal deny list.",
+    "sourceIds": [
+      "exam",
+      "memory",
+      "skills"
+    ]
+  },
+  {
+    "id": "3.3",
+    "title": "Load conventions conditionally with path rules",
+    "labId": "configuration",
+    "theory": "Path-scoped rules apply guidance where the relevant files occur. This is especially useful for conventions that cross directory boundaries, such as tests spread throughout a monorepo. A directory-only instruction can miss those files or burden unrelated files with the wrong rules.\n\nExpress the condition with supported YAML frontmatter and path patterns. A rule for test files should describe testing behavior, not duplicate general application architecture. Verify the pattern against representative paths, including nested packages and a non-matching production file. A rule that never matches provides no useful guidance.\n\nConditional loading is a context-management choice as well as an organizational one. Keeping irrelevant instructions out of an edit reduces noise. It does not turn the guidance into a deterministic lint check: mandatory test naming or forbidden APIs should still have an enforceable validation mechanism where required.",
+    "example": "Example `.claude/rules/testing.md`:\n\n```markdown\n---\npaths:\n  - \"**/*.test.ts\"\n  - \"**/*Tests.swift\"\n---\nCover success, failure and boundary behavior. Avoid timing-dependent sleeps.\n```\n\nTest the intended scope with paths from two packages. A generated production source file should not acquire a test-only convention simply because it lives near a test file.",
+    "requirementNotes": {
+      "3.3-r1": "Use supported YAML `paths` frontmatter and valid glob patterns. Test the actual pattern behavior rather than relying on a filename that merely looks plausible. Invalid or unsupported conditions can defeat the intended relevance boundary.",
+      "3.3-r2": "Choose filename/type globs when a convention spans folders. Directory instructions remain useful for a package-specific contract, but one package’s file cannot express a cross-repository test convention by location alone.",
+      "3.3-r3": "Keep rule bodies focused so matching files receive useful guidance and other files avoid unnecessary context. Use deterministic tooling for required constraints instead of treating conditional prompting as automatic enforcement."
+    },
+    "flow": [
+      "Identify cross-directory convention",
+      "Write supported path conditions",
+      "Test matching and non-matching files",
+      "Load focused instructions",
+      "Verify mandatory constraints separately"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Path-scoped rules",
+        "benefit": "Follow file types across packages",
+        "cost": "Patterns must be validated"
+      },
+      {
+        "choice": "Directory guidance",
+        "benefit": "Clear local ownership",
+        "cost": "Can miss cross-directory conventions"
+      },
+      {
+        "choice": "Always-loaded rule",
+        "benefit": "Simple discovery",
+        "cost": "Adds irrelevant context outside its domain"
+      }
+    ],
+    "pitfalls": [
+      "Assuming a directory-specific rule covers matching files everywhere.",
+      "Using malformed YAML without checking how the client handles it.",
+      "Treating a matching instruction as proof that required behavior was enforced."
+    ],
+    "exercise": [
+      "Write a test-file rule spanning two package directories.",
+      "List two matches and two intentional non-matches.",
+      "Add an enforceable fixture check for one mandatory testing convention."
+    ],
+    "solution": "The rule follows test paths across package boundaries and leaves production files unaffected. The fixture check verifies the mandatory condition independently, separating conditional guidance from actual enforcement.",
+    "checks": [
+      {
+        "stem": "Tests live in several folders. What scope best follows their file type?",
+        "options": [
+          "A personal rule unavailable to teammates.",
+          "A random source filename.",
+          "A supported path-glob rule.",
+          "Only one package’s directory file."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "File-type globs can cross directory boundaries."
+      },
+      {
+        "stem": "What should validate a new pattern?",
+        "options": [
+          "The number of unrelated instructions.",
+          "Representative matching and non-matching paths.",
+          "Only the rule’s title.",
+          "A model’s general confidence."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Pattern tests establish the intended scope."
+      },
+      {
+        "stem": "What does conditional loading optimize?",
+        "options": [
+          "Relevance of the instructions in context.",
+          "Authorization of every external mutation.",
+          "Correctness of every generated test.",
+          "All execution budgets automatically."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Relevant guidance reduces noise without becoming a hard execution guarantee."
+      }
+    ],
+    "summary": "Use supported YAML `paths` frontmatter and valid glob patterns. Test the actual pattern behavior rather than relying on a filename that merely looks plausible. Invalid or unsupported conditions can defeat the intended relevance boundary.",
+    "principle": "Use supported YAML `paths` frontmatter and valid glob patterns. Test the actual pattern behavior rather than relying on a filename that merely looks plausible. Invalid or unsupported conditions can defeat the intended relevance boundary.",
+    "pitfall": "Assuming a directory-specific rule covers matching files everywhere.",
+    "sourceIds": [
+      "exam",
+      "memory"
+    ]
+  },
+  {
+    "id": "3.4",
+    "title": "Plan complex changes and execute bounded fixes",
+    "labId": "configuration",
+    "theory": "Planning is useful when the task has architectural uncertainty, several viable approaches or widely coupled changes. Investigation should expose dependencies, alternatives, constraints and acceptance criteria before implementation commits to one route. The value comes from resolved decisions, not the length of the plan.\n\nDirect execution fits a small, well-understood change with a precise failure and a clear expected result. A one-line validation fix still needs relevant verification, but it does not automatically require a new architecture exercise. Conversely, a library migration across many modules should not be treated as a collection of unrelated typos.\n\nSeparate verbose discovery from high-level coordination when it consumes too much context. A discovery worker should return entry points, relevant contracts and uncertainties. Planning behavior and permission prompts vary with installed client settings; describe the exam’s conceptual distinction and check current behavior before relying on a mode as an execution restriction.",
+    "example": "Compare two requests:\n\n| Request | Appropriate workflow |\n|---|---|\n| Null input bypasses one known guard | Inspect, apply bounded fix, run regression |\n| Replace a shared persistence layer across packages | Explore dependencies, compare approaches, define migration tests, then execute |\n| Understand an unfamiliar service boundary | Scoped discovery with a concise evidence report |\n\nA useful migration plan names its chosen interface and rollback/verification criteria. A file list without decisions leaves the important work unresolved.",
+    "requirementNotes": {
+      "3.4-r1": "Investigate complex coupled changes before selecting an approach. Compare tradeoffs against constraints and identify integration risks. The resulting plan should tell implementation what behavior changes and how it will be verified.",
+      "3.4-r2": "Implement a small well-scoped correction directly when evidence already identifies the defect and expected behavior. Keep the edit bounded and run the checks that can expose regressions in that path.",
+      "3.4-r3": "Delegate verbose repository discovery to a scoped worker when appropriate and retain a concise findings summary. The coordinator needs current paths, contracts and unresolved decisions, not every exploratory line of output."
+    },
+    "flow": [
+      "Assess uncertainty and coupling",
+      "Explore relevant evidence",
+      "Choose approach and acceptance criteria",
+      "Execute bounded changes",
+      "Verify behavior and integration"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Planning first",
+        "benefit": "Resolves costly architectural choices",
+        "cost": "Adds overhead for trivial changes"
+      },
+      {
+        "choice": "Direct execution",
+        "benefit": "Efficient for clear fixes",
+        "cost": "Unsafe when important assumptions are unresolved"
+      },
+      {
+        "choice": "Discovery worker",
+        "benefit": "Preserves coordinating context",
+        "cost": "Requires an evidence-focused handoff"
+      }
+    ],
+    "pitfalls": [
+      "Equating a long plan with resolved architectural decisions.",
+      "Skipping verification because a fix is small.",
+      "Assuming mode naming alone enforces every permission boundary."
+    ],
+    "exercise": [
+      "Classify a validation fix and a multi-package migration.",
+      "Write acceptance criteria for the migration before selecting an interface.",
+      "Prepare a discovery report containing entry points and open constraints."
+    ],
+    "solution": "The validation fix proceeds with targeted evidence and tests. The migration first resolves interface, sequencing and verification choices. A discovery worker isolates verbose investigation while reporting enough current evidence to support those decisions.",
+    "checks": [
+      {
+        "stem": "Which change most benefits from planning first?",
+        "options": [
+          "A known test expectation update.",
+          "A coupled migration with multiple viable designs.",
+          "A precisely understood local typo.",
+          "An already specified narrow validation correction."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Architectural uncertainty and coupling make investigation valuable."
+      },
+      {
+        "stem": "What remains necessary for a small direct fix?",
+        "options": [
+          "Relevant regression verification.",
+          "A complete system redesign.",
+          "No inspection of the failing path.",
+          "A guarantee based only on patch size."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Small edits can still change important behavior."
+      },
+      {
+        "stem": "What should a discovery worker return?",
+        "options": [
+          "Only every raw log line.",
+          "An unauthorized production change.",
+          "A plan that assumes all dependencies are known.",
+          "Current entry points, contracts and unresolved questions."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "A useful summary preserves decision-relevant evidence."
+      }
+    ],
+    "summary": "Investigate complex coupled changes before selecting an approach. Compare tradeoffs against constraints and identify integration risks. The resulting plan should tell implementation what behavior changes and how it will be verified.",
+    "principle": "Investigate complex coupled changes before selecting an approach. Compare tradeoffs against constraints and identify integration risks. The resulting plan should tell implementation what behavior changes and how it will be verified.",
+    "pitfall": "Equating a long plan with resolved architectural decisions.",
+    "sourceIds": [
+      "exam",
+      "memory"
+    ]
+  },
+  {
+    "id": "3.5",
+    "title": "Refine behavior using examples and test evidence",
+    "labId": "configuration",
+    "theory": "Iteration should reduce a specific uncertainty. When a transformation is misunderstood, representative input/output pairs are often more useful than repeating “make it better.” Include ordinary cases, boundary cases and examples of behavior that should remain unchanged.\n\nUse tests to make expected behavior executable. A failure report should identify the input, expected result and observed result, then connect that evidence to the requirement. If two defects interact, describe them together so a repair does not optimize one case by breaking the other. Independent issues can be handled in smaller focused iterations.\n\nBefore implementing an unfamiliar domain, use an interview-style discovery pass to uncover constraints such as cache invalidation, ordering, error recovery and acceptable latency. Questions are valuable when they reveal decisions that affect the design, rather than asking for facts already present in the repository.",
+    "example": "A migration converts optional account balances. Supply examples: `null` remains absent, zero remains zero, and a numeric string is either rejected or converted according to an explicit contract. Without those examples an implementation may accidentally treat zero as missing.\n\n```typescript\n// A boundary worth testing explicitly:\nconst fixtures = [null, 0, \"0\", \"invalid\"];\n// Specify expected output or expected error for each before implementation.\n```\n\nAfter a failure, share the exact fixture and expectation instead of only a general critique.",
+    "requirementNotes": {
+      "3.5-r1": "Combine exploratory planning with execution once the important decisions are resolved. Use each test outcome to update the next bounded action rather than treating planning and implementation as unrelated activities.",
+      "3.5-r2": "Provide representative input/output pairs when prose is interpreted inconsistently. Include ambiguous cases and negative examples so the model learns the decision boundary rather than memorizing only easy successes.",
+      "3.5-r3": "Create tests for ordinary, failure, boundary and relevant performance behavior. A precise failing assertion is evidence; repeatedly changing a prompt without measuring behavior makes improvement difficult to establish.",
+      "3.5-r4": "Ask design-discovery questions about unknown business constraints before committing to an implementation. Resolve facts from available code/docs first and reserve user questions for requirements or preferences that change the design.",
+      "3.5-r5": "Describe interacting defects together with their combined expected behavior. For unrelated defects, separate the iterations so each change can be reviewed and verified without unnecessary coupling."
+    },
+    "flow": [
+      "Surface unknown constraints",
+      "Provide representative examples",
+      "Execute a bounded change",
+      "Observe specific test failures",
+      "Refine interacting behavior and recheck"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Concrete examples",
+        "benefit": "Clarify ambiguous transformations",
+        "cost": "Need representative edge cases"
+      },
+      {
+        "choice": "Test-driven feedback",
+        "benefit": "Makes improvement measurable",
+        "cost": "Tests can miss unstated requirements"
+      },
+      {
+        "choice": "Combined interacting fixes",
+        "benefit": "Avoids local contradictory repairs",
+        "cost": "Requires clear shared acceptance criteria"
+      }
+    ],
+    "pitfalls": [
+      "Repeating vague dissatisfaction without evidence of the failure.",
+      "Treating zero and null as equivalent without a contract.",
+      "Fixing interacting defects independently when their changes conflict."
+    ],
+    "exercise": [
+      "Specify expected behavior for null, zero, numeric text and invalid text.",
+      "Run the fixture tests and explain one failed assertion.",
+      "Identify an unstated constraint that would materially change the transformation."
+    ],
+    "solution": "The expected mapping distinguishes absence, zero and malformed values. Feedback names a failing fixture and the violated rule. Interacting cases are verified together, while unrelated changes remain separate for review.",
+    "checks": [
+      {
+        "stem": "A transformation repeatedly misinterprets prose. What feedback helps?",
+        "options": [
+          "Representative input/output pairs including edge cases.",
+          "Only “make it better.”",
+          "More unrelated context.",
+          "A required finding quota."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Concrete examples clarify the actual decision boundary."
+      },
+      {
+        "stem": "What makes a test failure actionable?",
+        "options": [
+          "Only the word “failed.”",
+          "A promise that the next output will work.",
+          "Removal of the requirement.",
+          "The input, expected behavior and observed result."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "Specific evidence guides targeted correction."
+      },
+      {
+        "stem": "When should defects be discussed together?",
+        "options": [
+          "Only after deleting regression tests.",
+          "Whenever the task title is short.",
+          "When their fixes interact and can conflict.",
+          "Whenever they share no code or behavior."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Combined acceptance criteria prevent contradictory local repairs."
+      }
+    ],
+    "summary": "Combine exploratory planning with execution once the important decisions are resolved. Use each test outcome to update the next bounded action rather than treating planning and implementation as unrelated activities.",
+    "principle": "Combine exploratory planning with execution once the important decisions are resolved. Use each test outcome to update the next bounded action rather than treating planning and implementation as unrelated activities.",
+    "pitfall": "Repeating vague dissatisfaction without evidence of the failure.",
+    "sourceIds": [
+      "exam",
+      "memory"
+    ]
+  },
+  {
+    "id": "3.6",
+    "title": "Build non-interactive, evidence-based CI review",
+    "labId": "ci",
+    "theory": "Automation needs a termination contract and a machine-readable result. A CI job cannot depend on an interactive conversation waiting for a developer. Use the supported print/non-interactive invocation, provide the changed code and project standards, and handle process failures distinctly from a clean review.\n\nA review finding needs a location, severity, explanation and evidence. Request supported JSON/schema output controls, then validate the result before the next stage consumes it. Schema conformance constrains the shape; it does not establish that the finding is a real defect. Evaluate review quality against labelled examples and avoid arbitrary finding quotas.\n\nCI is iterative across commits. Provide prior findings so the reviewer can distinguish resolved, still-open and new issues. For test generation, include existing tests and relevant coverage so suggestions do not merely duplicate what already exists. Review generated changes in a separate context with requirements, diff and tests, reducing anchoring on the generator’s earlier reasoning.",
+    "example": "Illustrative invocation:\n\n```bash\nclaude -p \"Review the supplied diff against project defect criteria\" --output-format json\n```\n\nUse the installed CLI’s supported schema option when enforcing structured findings. The pipeline must reject a nonzero process exit or invalid response rather than translating either into an empty successful list.\n\n| Result | CI interpretation |\n|---|---|\n| Valid empty findings | Review ran and found no reportable issue |\n| Tool/process failure | Review did not establish a clean result |\n| Valid findings | Verify evidence and route actionable feedback |",
+    "requirementNotes": {
+      "3.6-r1": "Run automation through non-interactive execution and define time/error handling. A job that opens an interactive session can hang without a human; budget exhaustion and process failure need visible states.",
+      "3.6-r2": "Request supported JSON and schema controls and validate findings before consumption. Keep syntax/schema validation separate from evidence checks, since a perfectly shaped finding can still reference the wrong line or infer a nonexistent defect.",
+      "3.6-r3": "Supply project testing, fixture and review standards to the automated context. Personal files from a developer’s machine should not be assumed present on a clean CI runner; version required shared conventions.",
+      "3.6-r4": "Carry previous review findings into later commits and compare each against the current diff. Report unresolved or newly introduced issues with current evidence rather than repeatedly reposting stale findings.",
+      "3.6-r5": "Provide existing tests and expected coverage when generating new cases. Evaluate whether a suggested test adds an untested branch, boundary or integration behavior instead of rewarding test count alone.",
+      "3.6-r6": "Use an independent review context with the actual requirements and generated changes. Omitting the generator’s private reasoning reduces anchoring, but the reviewer still needs sufficient code and source evidence to assess behavior."
+    },
+    "flow": [
+      "Diff + requirements + existing tests",
+      "Non-interactive structured review",
+      "Validate process and result",
+      "Compare prior findings",
+      "Independent evidence review"
+    ],
+    "tradeoffs": [
+      {
+        "choice": "Structured findings",
+        "benefit": "Reliable machine consumption",
+        "cost": "Still needs factual validation"
+      },
+      {
+        "choice": "Incremental review",
+        "benefit": "Avoids repeated stale comments",
+        "cost": "Requires prior-finding state"
+      },
+      {
+        "choice": "Independent reviewer",
+        "benefit": "Reduces generator anchoring",
+        "cost": "Adds another context and evidence handoff"
+      }
+    ],
+    "pitfalls": [
+      "Treating a failed review process as a clean empty result.",
+      "Demanding a fixed number of findings per file.",
+      "Generating duplicate tests without inspecting the existing suite."
+    ],
+    "exercise": [
+      "Run the CI fixture and inspect its structured finding schema.",
+      "Compare a repeated finding against a changed commit fixture.",
+      "Measure precision/recall on labelled cases and identify the human-review boundary."
+    ],
+    "solution": "The pipeline distinguishes empty successful review from execution failure, validates each finding and retains only current unresolved/new issues. Tests add specific missing behavior. A separate reviewer receives requirements and code evidence rather than the generator’s assurances.",
+    "checks": [
+      {
+        "stem": "A CI reviewer exits with an error before returning findings. What follows?",
+        "options": [
+          "Publish an empty success report.",
+          "Treat it as proof that no defect exists.",
+          "Invent one finding to satisfy a quota.",
+          "Report review failure rather than a clean result."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "Failure to review is not evidence that the change is clean."
+      },
+      {
+        "stem": "What helps avoid duplicate test generation?",
+        "options": [
+          "Hide all current fixtures.",
+          "Require identical tests in every file.",
+          "Provide existing tests and targeted coverage gaps.",
+          "Count only generated lines."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "The generator needs evidence of what is already covered."
+      },
+      {
+        "stem": "What should an independent reviewer receive?",
+        "options": [
+          "An instruction to endorse every generated change.",
+          "Requirements, changed code, tests and relevant evidence.",
+          "Only the generator’s confidence.",
+          "Only an issue count."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Independent context is useful only when it has enough evidence to evaluate behavior."
+      }
+    ],
+    "summary": "Run automation through non-interactive execution and define time/error handling. A job that opens an interactive session can hang without a human; budget exhaustion and process failure need visible states.",
+    "principle": "Run automation through non-interactive execution and define time/error handling. A job that opens an interactive session can hang without a human; budget exhaustion and process failure need visible states.",
+    "pitfall": "Treating a failed review process as a clean empty result.",
+    "sourceIds": [
+      "exam",
+      "memory"
+    ]
+  }
+]

@@ -1,0 +1,27 @@
+{
+  "name": "ccar-f-typescript-labs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lab": "node --import tsx scripts/run.ts",
+    "verify": "node --import tsx scripts/verify.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "test:live-guard": "node --import tsx --test tests/live-guard.test.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
+    "@anthropic-ai/claude-agent-sdk": "0.3.337",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}

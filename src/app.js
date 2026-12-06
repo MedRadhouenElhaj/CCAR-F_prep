@@ -1,3 +1,5 @@
+import { createCourse } from "./course-ui.js";
+import { objectiveScores } from "./course-core.js";
 import {
   batchCost,
   money,
@@ -37,10 +39,38 @@ let progress = loadProgress(storage),
   knownOnly = false,
   timer,
   review = null;
+const course = createCourse({
+  storage,
+  data: () => data,
+  legacy: () => progress,
+  notify: toast,
+  render,
+  navigate,
+  confirm: requestConfirmation,
+  start(session, timed, asReview = false) {
+    courseReady = true;
+    if (asReview) {
+      review = session;
+      practice = null;
+      showActive = false;
+    } else if (timed) {
+      practice = null;
+      review = null;
+      showActive = true;
+    } else {
+      practice = session;
+      review = null;
+      showActive = false;
+    }
+    render(false);
+  },
+});
 let storageWarned = false;
+let courseReady = false;
 const routes = [
   ["overview", "◫", "Overview"],
-  ["handbook", "▤", "Study handbook"],
+  ["curriculum", "▣", "Full curriculum"],
+  ["handbook", "▤", "Quick handbook"],
   ["practice", "◎", "Practice & exams"],
   ["flashcards", "▱", "Flashcards"],
   ["labs", "◇", "Architecture labs"],
@@ -148,10 +178,13 @@ function overview() {
     next =
       data.handbook.find((h) => !progress.read.includes(h.id)) ||
       data.handbook[0];
-  return `<section class="hero"><div><span class="eyebrow">YOUR PATH TO CLAUDE ARCHITECTURE</span><h1>Understand the system.<br>Make better decisions.</h1><p>A focused workspace for Claude Certified Architect – Foundations. Learn the patterns, test your judgment, and see what to study next.</p><div class="actions"><button class="primary" data-go="handbook/${next.id}">${progress.read.length ? "Continue studying" : "Start studying"}</button><button class="quiet" data-go="practice">Practice a scenario</button></div></div><div class="ring" role="img" aria-label="${read}% handbook completed"><svg class="ring-chart" viewBox="0 0 148 148" aria-hidden="true"><circle class="ring-track" cx="74" cy="74" r="69"/><circle class="ring-value" cx="74" cy="74" r="69" pathLength="100" stroke-dasharray="${read} 100"/></svg><div class="ring-inner" aria-hidden="true"><strong>${read}%</strong><small>handbook completed</small></div></div></section>
-<section class="stats" aria-label="Study statistics"><div class="stat"><strong>${data.domains.length}</strong><span>exam domains</span></div><div class="stat"><strong>${data.questions.length}</strong><span>original practice questions</span></div><div class="stat"><strong>${data.cards.length}</strong><span>revision flashcards</span></div><div class="stat"><strong>${last ? last.percent + "%" : "—"}</strong><span>latest practice score</span></div></section>
+  return (
+    course.coursePanel() +
+    `<section class="hero"><div><span class="eyebrow">YOUR PATH TO CLAUDE ARCHITECTURE</span><h1>Understand the system.<br>Make better decisions.</h1><p>A focused workspace for Claude Certified Architect – Foundations. Learn the patterns, test your judgment, and see what to study next.</p><div class="actions"><button class="primary" data-go="handbook/${next.id}">${progress.read.length ? "Continue studying" : "Start studying"}</button><button class="quiet" data-go="practice">Practice a scenario</button></div></div><div class="ring" role="img" aria-label="${read}% handbook completed"><svg class="ring-chart" viewBox="0 0 148 148" aria-hidden="true"><circle class="ring-track" cx="74" cy="74" r="69"/><circle class="ring-value" cx="74" cy="74" r="69" pathLength="100" stroke-dasharray="${read} 100"/></svg><div class="ring-inner" aria-hidden="true"><strong>${read}%</strong><small>handbook completed</small></div></div></section>
+<section class="stats" aria-label="Study statistics"><div class="stat"><strong>${data.domains.length}</strong><span>exam domains</span></div><div class="stat"><strong>${data.questions.length}</strong><span>foundation drill questions</span></div><div class="stat"><strong>${data.cards.length}</strong><span>revision flashcards</span></div><div class="stat"><strong>${last ? last.percent + "%" : "—"}</strong><span>latest practice score</span></div></section>
 <div class="section-head"><h2>Your learning path</h2><a href="#planner">Open study plan</a></div><div class="grid">${data.domains.map((d, i) => `<article class="card domain-card"><div class="domain-top"><span class="domain-icon">${["◈", "⌘", "⌨", "≋", "⛨"][i]}</span><span class="weight">${d.weight}% of blueprint</span></div><h3>${d.short}</h3><p>${d.description}</p><div class="card-bottom"><span class="muted">${d.objectives.length} focus areas ${progress.read.includes("d" + d.id) ? "· ✓ Read" : ""}</span><a href="#handbook/d${d.id}">Study domain</a></div></article>`).join("")}<article class="card domain-card"><div class="domain-top"><span class="domain-icon">◎</span><span class="weight">120-minute rehearsal</span></div><h3>Put it into practice</h3><p>Connect the concepts with realistic scenarios, then take a timed mock with a domain breakdown.</p><div class="card-bottom"><span class="muted">6 architecture labs</span><a href="#practice">Explore practice</a></div></article></div>
-<div class="section-head"><h2>Know the exam</h2><a href="#resources">Verify official details</a></div><div class="grid two"><div class="card"><h3>60 items. 120 minutes.</h3><p class="small muted">The official guide specifies single- and multiple-response questions across four selected scenarios. Fee: $125 USD. Credential validity: 12 months. Passing score: 720 on a 100–1,000 scale.</p>${source("exam")}</div><div class="card"><span class="badge">UNOFFICIAL PREPARATION</span><h3 style="margin-top:15px">Practice for understanding</h3><p class="small muted">All questions here are original mock material. Five forms reuse the same 60-question bank. Practice percentages do not predict your official scaled score or guarantee a pass.</p><a href="#resources">Read content and source notes</a></div></div>`;
+<div class="section-head"><h2>Know the exam</h2><a href="#resources">Verify official details</a></div><div class="grid two"><div class="card"><h3>60 items. 120 minutes.</h3><p class="small muted">The official guide specifies single- and multiple-response questions across four selected scenarios. Fee: $125 USD. Credential validity: 12 months. Passing score: 720 on a 100–1,000 scale.</p>${source("exam")}</div><div class="card"><span class="badge">UNOFFICIAL PREPARATION</span><h3 style="margin-top:15px">Practice for understanding</h3><p class="small muted">All questions here are original practice material. The new bank has 300 questions across five independent forms; the original 60 foundation drills remain available. Practice percentages do not predict your official scaled score or guarantee a pass.</p><a href="#resources">Read content and source notes</a></div></div>`
+  );
 }
 function handbook(id = "d1") {
   const chapter = data.handbook.find((h) => h.id === id) || data.handbook[0],
@@ -172,7 +205,8 @@ function practiceHome() {
       "Turn knowledge into judgment",
       "Work through original scenario questions or rehearse under a time limit.",
     ) +
-    `<div class="note">Original mock content, not official exam questions. Exact-match scoring is used for multiple-response items. The five forms share one 60-question bank; they are not 300 unique questions.</div>${progress.active ? `<div class="card"><h3>You have an unfinished mock</h3><p>Its original 120-minute deadline continues while this page is closed.</p><div class="actions"><button id="resume" class="primary">Resume mock</button><button id="abandon">Discard unfinished mock</button></div></div>` : ""}<div class="grid two"><section class="card"><span class="badge">LEARN AT YOUR PACE</span><h2 style="margin-top:18px">Practice questions</h2><p class="muted">Get feedback after every answer, with an explanation for every choice.</p><div class="toolbar"><div>${domainSelect("practice-domain")}</div><div><label for="practice-mode">Question set</label><select id="practice-mode"><option value="all">All questions</option><option value="missed">Previously missed</option></select></div></div><button class="primary" id="start-practice">Start practice</button></section><section class="card"><span class="badge">EXAM REHEARSAL</span><h2 style="margin-top:18px">Timed mock exam</h2><p class="muted">60 questions · 120 minutes · feedback after submission. Domain quotas: 16 / 11 / 12 / 12 / 9.</p><label for="mock-form">Mock form</label><select id="mock-form">${[1, 2, 3, 4, 5].map((i) => `<option value="${i}">Form ${i} · shared bank</option>`).join("")}</select><div class="actions"><button class="primary" id="start-exam">Start timed mock</button></div></section></div><div class="section-head"><h2>Recent results</h2><button id="export" class="quiet">Export progress</button></div><section class="card">${
+    course.practicePanel() +
+    `<div class="note">Foundation drills and legacy timed practice. Original mock content, not official exam questions. Exact-match scoring is used for multiple-response items. The legacy timed-drill forms below share the 60 foundation questions. The independent mocks above use a separate 300-question bank.</div>${progress.active ? `<div class="card"><h3>You have an unfinished mock</h3><p>Its original 120-minute deadline continues while this page is closed.</p><div class="actions"><button id="resume" class="primary">Resume mock</button><button id="abandon">Discard unfinished mock</button></div></div>` : ""}<div class="grid two"><section class="card"><span class="badge">LEARN AT YOUR PACE</span><h2 style="margin-top:18px">Practice questions</h2><p class="muted">Get feedback after every answer, with an explanation for every choice.</p><div class="toolbar"><div>${domainSelect("practice-domain")}</div><div><label for="practice-mode">Question set</label><select id="practice-mode"><option value="all">All questions</option><option value="missed">Previously missed</option></select></div></div><button class="primary" id="start-practice">Start practice</button></section><section class="card"><span class="badge">LEGACY TIMED DRILL</span><h2 style="margin-top:18px">Foundation timed drill</h2><p class="muted">60 questions · 120 minutes · feedback after submission. Domain quotas: 16 / 11 / 12 / 12 / 9.</p><label for="mock-form">Mock form</label><select id="mock-form">${[1, 2, 3, 4, 5].map((i) => `<option value="${i}">Form ${i} · shared bank</option>`).join("")}</select><div class="actions"><button class="primary" id="start-exam">Start timed mock</button></div></section></div><div class="section-head"><h2>Recent results</h2><button id="export" class="quiet">Export progress</button></div><section class="card">${
       progress.history.length
         ? progress.history
             .slice()
@@ -187,11 +221,20 @@ function practiceHome() {
   );
 }
 function currentSession() {
-  return review || (showActive ? progress.active : null) || practice;
+  return (
+    review ||
+    (showActive ? progress.active || course.state.active : null) ||
+    practice
+  );
 }
 function sessionQuestions(s) {
   return s.ids
-    .map((id) => data.questions.find((q) => q.id === id))
+    .map((id) =>
+      (s.bankId === "exam-v1"
+        ? course.bank?.questions || []
+        : data.questions
+      ).find((q) => q.id === id),
+    )
     .filter(Boolean);
 }
 function questionView() {
@@ -199,7 +242,10 @@ function questionView() {
   if (!s) return practiceHome();
   const qs = sessionQuestions(s);
   if (!qs.length) {
-    progress.active = null;
+    if (s.bankId === "exam-v1") {
+      course.state.active = null;
+      course.save();
+    } else progress.active = null;
     practice = null;
     review = null;
     return practiceHome();
@@ -208,7 +254,13 @@ function questionView() {
   const q = qs[s.index],
     answered = s.answers[q.id] || [],
     reveal = !!review || !!s.checked?.includes(q.id);
-  return `<section class="question"><div class="exam-top"><span class="badge">${review ? "ANSWER REVIEW" : s.timed ? "TIMED MOCK" : "ORIGINAL PRACTICE"} · ${q.domain} / ${escape(q.topic)}</span>${s.timed && !review ? '<span class="timer" id="timer" role="timer"></span>' : ""}<button id="exit-session" class="quiet">${review ? "Close review" : s.timed ? "Save & exit" : "Exit practice"}</button></div><div class="progress"><span style="width:${((s.index + 1) / qs.length) * 100}%"></span></div><p class="small muted">Question ${s.index + 1} of ${qs.length} · Select ${q.correct.length === 1 ? "ONE answer" : "TWO answers"}</p><article class="card"><h2 id="question-stem">${escape(q.stem)}</h2><fieldset aria-labelledby="question-stem">${q.options.map((o, i) => `<label class="option ${reveal ? (q.correct.includes(i) ? "correct" : answered.includes(i) ? "incorrect" : "") : ""}"><input type="${q.correct.length === 1 ? "radio" : "checkbox"}" name="answer" value="${i}" ${answered.includes(i) ? "checked" : ""} ${reveal ? "disabled" : ""}><span>${escape(o.text)}${reveal ? `<span class="explanation" style="display:block"><strong>${q.correct.includes(i) ? "Correct choice." : "Not correct."}</strong> ${escape(o.explanation)}</span>` : ""}</span></label>`).join("")}</fieldset>${reveal ? `<div class="feedback" role="status"><strong class="${sameAnswers(answered, q.correct) ? "correct-text" : "error"}">${sameAnswers(answered, q.correct) ? "Correct." : answered.length ? "Review this decision." : "Unanswered."}</strong> ${source(q.source)}</div>` : ""}<div class="actions">${!s.timed && !review ? `<button id="check-answer" class="primary" ${reveal ? "disabled" : ""}>Check answer</button>` : ""}<button id="previous" ${s.index === 0 ? "disabled" : ""}>Previous</button><button id="next" ${s.index === qs.length - 1 ? "disabled" : ""}>Next question</button>${!review ? `<button id="finish" ${s.timed ? 'class="primary"' : ""}>${s.timed ? "Submit mock" : "Finish practice"}</button>` : ""}</div></article><div class="question-grid" aria-label="Jump to question">${qs.map((q, i) => `<button data-question="${i}" class="${(s.answers[q.id] || []).length ? "answered" : ""} ${i === s.index ? "current" : ""}" aria-label="Question ${i + 1}${(s.answers[q.id] || []).length ? ", answered" : ""}" ${i === s.index ? 'aria-current="step"' : ""}>${i + 1}</button>`).join("")}</div>${s.timed && !review ? '<p class="small muted">Answers save as you select them. Unanswered questions score zero. Closing the page does not pause the deadline.</p>' : ""}</section>`;
+  const scenario =
+    s.bankId === "exam-v1"
+      ? course.bank?.forms
+          .find((f) => f.id === q.formId)
+          ?.scenarios.find((x) => x.id === q.scenarioId)
+      : null;
+  return `<section class="question"><div class="exam-top"><span class="badge">${review ? "ANSWER REVIEW" : s.timed ? "TIMED MOCK" : "ORIGINAL PRACTICE"} · ${q.domain} / ${escape(q.topic)}</span>${s.timed && !review ? '<span class="timer" id="timer" role="timer"></span>' : ""}<button id="exit-session" class="quiet">${review ? "Close review" : s.timed ? "Save & exit" : "Exit practice"}</button></div><div class="progress"><span style="width:${((s.index + 1) / qs.length) * 100}%"></span></div><p class="small muted">Question ${s.index + 1} of ${qs.length} · Select ${q.correct.length === 1 ? "ONE answer" : "TWO answers"}</p>${scenario ? `<aside class="note"><strong>${escape(scenario.title)}</strong><p>${escape(scenario.context)}</p><span class="small">Objective ${escape(q.objectiveId)} · original scenario</span></aside>` : ""}<article class="card"><h2 id="question-stem">${escape(q.stem)}</h2><fieldset aria-labelledby="question-stem">${q.options.map((o, i) => `<label class="option ${reveal ? (q.correct.includes(i) ? "correct" : answered.includes(i) ? "incorrect" : "") : ""}"><input type="${q.correct.length === 1 ? "radio" : "checkbox"}" name="answer" value="${i}" ${answered.includes(i) ? "checked" : ""} ${reveal ? "disabled" : ""}><span>${escape(o.text)}${reveal ? `<span class="explanation" style="display:block"><strong>${q.correct.includes(i) ? "Correct choice." : "Not correct."}</strong> ${escape(o.explanation)}</span>` : ""}</span></label>`).join("")}</fieldset>${reveal ? `<div class="feedback" role="status"><strong class="${sameAnswers(answered, q.correct) ? "correct-text" : "error"}">${sameAnswers(answered, q.correct) ? "Correct." : answered.length ? "Review this decision." : "Unanswered."}</strong> ${source(q.source)}${q.references?.length ? `<p class="small">Supporting references: ${q.references.map((url, i) => `<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">Primary source ${i + 1}</a>`).join(" · ")}</p>` : ""}</div>` : ""}<div class="actions">${s.bankId === "exam-v1" && !review ? `<button id="flag-question">${s.flags?.includes(q.id) ? "Flagged for review · Unflag" : "Flag for review"}</button>` : ""}${!s.timed && !review ? `<button id="check-answer" class="primary" ${reveal ? "disabled" : ""}>Check answer</button>` : ""}<button id="previous" ${s.index === 0 ? "disabled" : ""}>Previous</button><button id="next" ${s.index === qs.length - 1 ? "disabled" : ""}>Next question</button>${!review ? `<button id="finish" ${s.timed ? 'class="primary"' : ""}>${s.timed ? "Submit mock" : "Finish practice"}</button>` : ""}</div></article><div class="question-grid" aria-label="Jump to question">${qs.map((q, i) => `<button data-question="${i}" class="${(s.answers[q.id] || []).length ? "answered" : ""} ${i === s.index ? "current" : ""} ${s.flags?.includes(q.id) ? "flagged" : ""}" aria-label="Question ${i + 1}${(s.answers[q.id] || []).length ? ", answered" : ""}${s.flags?.includes(q.id) ? ", flagged for review" : ""}" ${i === s.index ? 'aria-current="step"' : ""}>${i + 1}${s.flags?.includes(q.id) ? " ★" : ""}</button>`).join("")}</div>${s.timed && !review ? '<p class="small muted">Answers save as you select them. Unanswered questions score zero. Closing the page does not pause the deadline.</p>' : ""}</section>`;
 }
 function resultView(result, s) {
   return (
@@ -225,7 +277,7 @@ function resultView(result, s) {
       )
       .join(
         "",
-      )}</tbody></table></div><div class="actions"><button data-go="practice">Back to practice</button><button data-go="flashcards">Review flashcards</button></div></div>`
+      )}</tbody></table></div>${result.objectives?.length ? `<h2>Review by objective</h2><div class="table-wrap" tabindex="0" role="region" aria-label="Objective results"><table><thead><tr><th>Objective</th><th>Correct</th><th>Study next</th></tr></thead><tbody>${result.objectives.map((o) => `<tr><td>${escape(o.id)}</td><td>${o.correct}/${o.total}</td><td><a href="#lesson/${o.id}">Open lesson</a></td></tr>`).join("")}</tbody></table></div>` : ""}<div class="actions"><button data-go="practice">Back to practice</button><button data-go="flashcards">Review flashcards</button></div></div>`
   );
 }
 function deck() {
@@ -243,7 +295,7 @@ function flashcards() {
     title(
       "SPACED RECALL",
       "A little recall. A lot of clarity.",
-      "100 cards revisit scenario decisions and the principles behind them. Mark confident answers as known, then focus on the rest.",
+      "160 cards include the preserved foundation deck and 60 objective principle/pitfall cards. Mark confident answers as known, then focus on the rest.",
     ) +
     `<div class="toolbar"><div>${domainSelect("card-domain")}</div><div><label for="card-mode">Show</label><select id="card-mode"><option value="all">All cards</option><option value="unknown">Still learning</option></select></div><span class="small muted">${progress.known.filter((id) => data.cards.some((c) => c.id === id)).length} / ${data.cards.length} known</span></div>${c ? `<div class="exam-top"><span class="badge">${data.domains[c.domain - 1].short}</span><span class="small muted">${deckIndex + 1} / ${list.length}</span></div><button class="flashcard ${flipped ? "flipped" : ""}" id="flip" aria-describedby="card-hint" aria-pressed="${flipped}">${escape(flipped ? c.back : c.front)}</button><p id="card-hint" class="center small muted" style="margin-top:13px">Select the card or press Enter while focused to flip.</p><div class="actions" style="justify-content:center"><button id="card-prev" ${deckIndex === 0 ? "disabled" : ""}>Previous card</button><button id="known" class="primary">${progress.known.includes(c.id) ? "✓ Known · mark learning" : "Mark as known"}</button><button id="card-next" ${deckIndex === list.length - 1 ? "disabled" : ""}>Next card</button></div>` : '<div class="card empty">All cards in this selection are known. Choose “All cards” to revisit them.</div>'}`
   );
@@ -297,15 +349,29 @@ function resources() {
       "Keep the source of truth close.",
       "Checked 6 December 2026. Documentation evolves; consult the official pages before booking or implementing version-sensitive configuration.",
     ) +
-    `<div class="note"><strong>Content provenance.</strong> The handbook adapts the recovered conversation guide. The reader exposed a bounded 20,000-character preview ending during Domain 5, so that chapter was completed with new notes. Internal citation placeholders and incomplete calculator UI were replaced. All practice questions, flashcards, labs and planning advice are independent educational material, not Anthropic exam items. Nothing here is an exam dump or official endorsement.</div><section class="card"><h2>Quick reference</h2><p>Keep the key architectural decision rules close as you review.</p><a href="./cheatsheet.md" download>Download the decision-rule cheat sheet</a></section><section class="resources">${data.resources.map((r) => `<article class="card"><span class="eyebrow">${r.type}</span><h2 style="margin:12px 0"><a href="${r.url}" target="_blank" rel="noopener noreferrer">${r.title}</a></h2><p class="small muted">${r.note}</p></article>`).join("")}</section><section class="card"><h2>What this kit includes</h2><ul class="checklist"><li>Five-domain theory handbook, reference tables and five architecture diagrams.</li><li>100 flashcards, including scenario recall and principle recall.</li><li>60 original questions, including a multiple-response question, with choice-by-choice explanations.</li><li>Five timed forms from the same bank, using approximate blueprint quotas. They are not independent exams or replicas of the official four-scenario structure.</li><li>Six worked architecture labs, a seven-day plan and browser-based chapter narration.</li><li>Local progress, result history and JSON export; no sign-in or cloud synchronization.</li></ul><p class="small muted">The proposed 300-question expansion remains future work. Browser narration depends on installed voices; no downloadable audio recordings are bundled. These notes are not a replacement for hands-on practice or the official guide.</p></section>`
+    `<div class="note"><strong>Content provenance.</strong> The handbook adapts the recovered conversation guide. The reader exposed a bounded 20,000-character preview ending during Domain 5, so that chapter was completed with new notes. Internal citation placeholders and incomplete calculator UI were replaced. All practice questions, flashcards, labs and planning advice are independent educational material, not Anthropic exam items. Nothing here is an exam dump or official endorsement.</div><section class="card"><h2>Quick reference</h2><p>Keep the key architectural decision rules close as you review.</p><a href="./cheatsheet.md" download>Download the decision-rule cheat sheet</a></section><section class="resources">${data.resources.map((r) => `<article class="card"><span class="eyebrow">${r.type}</span><h2 style="margin:12px 0"><a href="${r.url}" target="_blank" rel="noopener noreferrer">${r.title}</a></h2><p class="small muted">${r.note}</p></article>`).join("")}</section><section class="card"><h2>What this kit includes</h2><ul class="checklist"><li>Five-domain theory handbook, reference tables and five architecture diagrams.</li><li>160 flashcards: the original 100 plus 60 objective principle and pitfall cards.</li><li>60 original questions, including a multiple-response question, with choice-by-choice explanations.</li><li>Five new independent 60-question exams, with four scenario blocks each; legacy shared-bank timed drills are retained for compatibility.</li><li>Six worked architecture labs, a seven-day plan and browser-based chapter narration.</li><li>Local progress, result history and JSON export; no sign-in or cloud synchronization.</li></ul><p class="small muted">The full curriculum adds 30 lessons, 90 checks, 300 independent exam questions and six runnable lab projects. The handbook remains a quick reference. Browser narration depends on installed voices; no downloadable audio recordings are bundled. These notes are not a replacement for hands-on practice or the official guide.</p></section>`
   );
 }
 function bindCommon() {
   $$("[data-go]").forEach((el) => (el.onclick = () => navigate(el.dataset.go)));
   on("#export", "click", () => {
-    const blob = new Blob([JSON.stringify(progress, null, 2)], {
-        type: "application/json",
-      }),
+    const blob = new Blob(
+        [
+          JSON.stringify(
+            {
+              formatVersion: 2,
+              legacy: progress,
+              course: course.state,
+              themePreference: window.CCARTheme.preference,
+            },
+            null,
+            2,
+          ),
+        ],
+        {
+          type: "application/json",
+        },
+      ),
       url = URL.createObjectURL(blob),
       a = document.createElement("a");
     a.href = url;
@@ -398,7 +464,7 @@ function bindPracticeHome() {
     render(false);
   });
   on("#start-exam", "click", () => {
-    if (progress.active) {
+    if (progress.active || course.state.active) {
       toast("Resume or discard your unfinished mock first.");
       return;
     }
@@ -437,7 +503,9 @@ let showActive = false,
   completed = null;
 async function finishSession(automatic = false) {
   if (automatic) $(".confirm-dialog")?.close("cancel");
-  const s = automatic ? progress.active : currentSession();
+  const s = automatic
+    ? progress.active || course.state.active
+    : currentSession();
   if (!s || (!automatic && review)) return;
   const qs = sessionQuestions(s),
     unanswered = qs.filter((q) => !(s.answers[q.id] || []).length).length;
@@ -449,8 +517,12 @@ async function finishSession(automatic = false) {
     ))
   )
     return;
-  if (s.timed && progress.active !== s) return;
-  const result = score(qs, s.answers);
+  const owner = s.bankId === "exam-v1" ? course.state : progress;
+  if (s.timed && owner.active !== s) return;
+  const result = {
+    ...score(qs, s.answers),
+    objectives: objectiveScores(qs, s.answers),
+  };
   const record = {
     ...result,
     name: s.name,
@@ -459,13 +531,23 @@ async function finishSession(automatic = false) {
       .filter((q) => !sameAnswers(s.answers[q.id] || [], q.correct))
       .map((q) => q.id),
   };
-  progress.history.push(record);
-  progress.history = progress.history.slice(-20);
+  if (s.bankId === "exam-v1")
+    Object.assign(record, {
+      bankId: s.bankId,
+      formId: s.formId,
+      ids: [...s.ids],
+      answers: structuredClone(s.answers),
+      flags: [...(s.flags || [])],
+      timed: s.timed,
+    });
+  owner.history.push(record);
+  owner.history = owner.history.slice(-20);
   completed = { s: structuredClone(s), result };
-  if (s.timed) progress.active = null;
+  if (s.timed) owner.active = null;
   practice = null;
   showActive = false;
-  save();
+  if (s.bankId === "exam-v1") course.save();
+  else save();
   clearInterval(timer);
   if (automatic && location.hash.split("/")[0] !== "#practice") {
     toast(
@@ -491,7 +573,10 @@ function bindQuestion() {
         s.answers[q.id] = $$("input[name=answer]:checked").map((el) =>
           Number(el.value),
         );
-        if (s.timed) save();
+        if (s.timed) {
+          if (s.bankId === "exam-v1") course.save();
+          else save();
+        }
         const jump = $(`[data-question="${s.index}"]`);
         jump?.classList.toggle("answered", s.answers[q.id].length > 0);
       }),
@@ -510,25 +595,45 @@ function bindQuestion() {
   });
   on("#previous", "click", () => {
     s.index--;
-    if (s.timed) save();
+    if (s.timed) {
+      if (s.bankId === "exam-v1") course.save();
+      else save();
+    }
     render(false);
   });
   on("#next", "click", () => {
     s.index++;
-    if (s.timed) save();
+    if (s.timed) {
+      if (s.bankId === "exam-v1") course.save();
+      else save();
+    }
     render(false);
   });
   $$("[data-question]").forEach(
     (el) =>
       (el.onclick = () => {
         s.index = Number(el.dataset.question);
-        if (s.timed) save();
+        if (s.timed) {
+          if (s.bankId === "exam-v1") course.save();
+          else save();
+        }
         render(false);
       }),
   );
+  on("#flag-question", "click", () => {
+    s.flags ??= [];
+    s.flags = s.flags.includes(q.id)
+      ? s.flags.filter((id) => id !== q.id)
+      : [...s.flags, q.id];
+    if (s.timed) course.save();
+    render(false);
+  });
   on("#finish", "click", () => finishSession());
   on("#exit-session", "click", () => {
-    if (s.timed) save();
+    if (s.timed) {
+      if (s.bankId === "exam-v1") course.save();
+      else save();
+    }
     practice = null;
     review = null;
     showActive = false;
@@ -543,7 +648,7 @@ function bindQuestion() {
       if (remain === 0) finishSession(true);
     };
     tick();
-    if (progress.active) timer = setInterval(tick, 1000);
+    if (progress.active || course.state.active) timer = setInterval(tick, 1000);
   }
 }
 function bindFlashcards() {
@@ -604,34 +709,66 @@ function bindCalculator() {
   );
   update();
 }
-function render(scroll = true, resume = false) {
+let renderEpoch = 0;
+async function render(scroll = true, resume = false) {
+  const epoch = ++renderEpoch;
   clearInterval(timer);
   if (resume) showActive = true;
   const [raw, id] = (location.hash.slice(1) || "overview").split("/"),
-    route = routes.some((r) => r[0] === raw) ? raw : "overview";
+    route =
+      routes.some((r) => r[0] === raw) || ["lesson", "coverage"].includes(raw)
+        ? raw
+        : "overview";
+  const navRoute = ["lesson", "coverage"].includes(route)
+    ? "curriculum"
+    : route;
   $("#nav").innerHTML = routes
     .map(
       ([path, icon, label]) =>
-        `<a href="#${path}" class="${route === path ? "active" : ""}" ${route === path ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon}</span>${label}</a>`,
+        `<a href="#${path}" class="${navRoute === path ? "active" : ""}" ${navRoute === path ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon}</span>${label}</a>`,
     )
     .join("");
-  $("#breadcrumb").textContent = routes.find((r) => r[0] === route)[2];
-  document.title = `${routes.find((r) => r[0] === route)[2]} · CCAR-F Study Studio`;
+  $("#breadcrumb").textContent =
+    route === "lesson"
+      ? "Objective " + id
+      : route === "coverage"
+        ? "Coverage audit"
+        : routes.find((r) => r[0] === route)[2];
+  document.title = `${route === "lesson" ? "Objective " + id : route === "coverage" ? "Coverage audit" : routes.find((r) => r[0] === route)[2]} · CCAR-F Study Studio`;
   document.body.classList.remove("menu-open");
   $("#menu").setAttribute("aria-expanded", "false");
   let html;
-  if (route === "overview") html = overview();
+  if (["curriculum", "lesson", "coverage"].includes(route)) {
+    $("#main").innerHTML =
+      '<p class="loading" role="status">Loading course material…</p>';
+    try {
+      html = await course.page(route, id);
+    } catch {
+      html =
+        '<section class="card"><h1>Course material could not load</h1><p>Your progress remains saved. Check the connection and try the lesson again.</p><button data-go="curriculum">Open curriculum</button></section>';
+    }
+  } else if (route === "overview") html = overview();
   else if (route === "handbook") html = handbook(id);
   else if (route === "practice")
     html =
-      practice || review || (showActive && progress.active)
+      practice ||
+      review ||
+      (showActive && (progress.active || course.state.active))
         ? questionView()
         : practiceHome();
   else if (route === "flashcards") html = flashcards();
-  else if (route === "labs") html = labs();
-  else if (route === "planner") html = planner();
+  else if (route === "labs") {
+    try {
+      html = await course.labsPanel();
+    } catch {
+      html =
+        '<div class="note">Runnable lab details could not load. Reconnect and reopen Labs. Your progress remains saved.</div>';
+    }
+    html += "<h2>Original design prompts for revision</h2>" + labs();
+  } else if (route === "planner") html = course.planPanel() + planner();
   else if (route === "calculator") html = calculator();
-  else html = resources();
+  else html = course.resourcePanel() + resources();
+  if (epoch !== renderEpoch) return;
   $("#main").innerHTML = html;
   $$(".prose table").forEach((t) => {
     const wrapper = document.createElement("div");
@@ -643,9 +780,18 @@ function render(scroll = true, resume = false) {
     wrapper.append(t);
   });
   bindCommon();
+  await course.bind(route, id);
+  if (epoch !== renderEpoch) return;
+  if (route === "labs" && id)
+    document.getElementById("lab-" + id)?.scrollIntoView();
   if (route === "handbook") bindHandbook();
   if (route === "practice") {
-    if (practice || review || (showActive && progress.active)) bindQuestion();
+    if (
+      practice ||
+      review ||
+      (showActive && (progress.active || course.state.active))
+    )
+      bindQuestion();
     else bindPracticeHome();
   }
   if (route === "flashcards") bindFlashcards();
@@ -672,6 +818,7 @@ function render(scroll = true, resume = false) {
       const theme = progress.theme;
       progress = freshProgress();
       progress.theme = theme;
+      course.reset();
       save();
       render(false);
       toast("Progress reset.");
@@ -706,8 +853,9 @@ window.addEventListener("hashchange", () => {
 setInterval(() => {
   if (
     data &&
-    progress.active &&
-    progress.active.deadline <= Date.now() &&
+    courseReady &&
+    (progress.active || course.state.active) &&
+    (progress.active || course.state.active).deadline <= Date.now() &&
     !showActive
   ) {
     const old = review;
@@ -743,6 +891,14 @@ try {
       progress.active = null;
       save();
     }
+  }
+  try {
+    await course.hydrate();
+    courseReady = true;
+  } catch {
+    toast(
+      "Saved independent mock could not load. Your answers remain saved; reconnect and resume it.",
+    );
   }
   render();
 } catch (e) {

@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test tests/*.test.mjs",
-    "test:browser": "node tests/browser.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/course-browser.mjs",
     "dev": "python3 -m http.server 4173 --directory dist"
   },
   "devDependencies": {

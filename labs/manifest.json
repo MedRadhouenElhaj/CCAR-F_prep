@@ -1,0 +1,174 @@
+{
+  "version": "1.0.0",
+  "checkedAt": "2026-12-06",
+  "runtime": "Node.js 22+ / TypeScript",
+  "defaultMode": "offline",
+  "download": "ccar-f-typescript-labs.zip",
+  "labs": [
+    {
+      "id": "support",
+      "title": "Support agent and refund boundary",
+      "objectiveIds": ["1.1", "1.4", "1.5", "5.2"],
+      "description": "Model the trusted verification state and order ownership separately from model arguments.",
+      "command": "npm run lab -- support",
+      "verifyCommand": "npm run verify -- support",
+      "steps": [
+        "Model the trusted verification state and order ownership separately from model arguments.",
+        "Implement cents-based bounds and cumulative refund checks before creating a receipt.",
+        "Reuse successful idempotency keys and reject keys whose payload changed.",
+        "Continue on tool_use, append matching result IDs and handle end_turn, truncation and budget exhaustion.",
+        "Distinguish unknown write status from a failed write; reconcile before retrying."
+      ],
+      "exercises": [
+        "Run an unverified request and prove the ledger is unchanged.",
+        "Exercise exactly 50000 cents and 50001 cents against an adequately funded order.",
+        "Replay the same request with properties in a different order; assert one write.",
+        "Simulate tool text plus a tool call, duplicate IDs and repeated transient failures."
+      ],
+      "expectedOutcome": "The worked fixture refunds 12000 cents once, reuses refund-1 on replay and routes an unknown timeout to reconciliation.",
+      "readme": "support/README.md",
+      "starter": "support/starter/index.ts",
+      "solution": "support/solution/index.ts",
+      "expectedOutput": "support/expected-output.json",
+      "test": "tests/support.test.ts"
+    },
+    {
+      "id": "configuration",
+      "title": "Team configuration and conditional rules",
+      "objectiveIds": ["3.1", "3.2", "3.3", "3.4", "3.5", "3.6"],
+      "description": "Inspect fixtures/project/CLAUDE.md and keep personal preferences out of shared scope.",
+      "command": "npm run lab -- configuration",
+      "verifyCommand": "npm run verify -- configuration",
+      "steps": [
+        "Inspect fixtures/project/CLAUDE.md and keep personal preferences out of shared scope.",
+        "Match rule globs against root-level and nested test paths.",
+        "Describe a forked review skill and distinguish preapproval from permission restrictions.",
+        "Validate shared MCP configuration without embedding credentials.",
+        "Choose plan mode for architecture changes and direct execution for a scoped test failure; record your reasoning in the exercise notes."
+      ],
+      "exercises": [
+        "Show that Sources/OrderTests.swift matches the testing rule and Sources/OrderView.swift does not.",
+        "Show that a rule with api/*.ts does not match api/nested/file.ts.",
+        "Write input/output examples for a null-input failure before changing implementation.",
+        "Explain why allowed-tools: Read does not prohibit every unlisted tool."
+      ],
+      "expectedOutcome": "The Swift fixture loads the testing rule; the API TypeScript test loads both testing and API rules. The isolated skill reports permission-settings as its security boundary.",
+      "readme": "configuration/README.md",
+      "starter": "configuration/starter/index.ts",
+      "solution": "configuration/solution/index.ts",
+      "expectedOutput": "configuration/expected-output.json",
+      "test": "tests/configuration.test.ts"
+    },
+    {
+      "id": "research",
+      "title": "Research coordination and provenance",
+      "objectiveIds": ["1.2", "1.3", "1.6", "1.7", "5.1", "5.3", "5.6"],
+      "description": "Give each worker a non-overlapping source scope and explicit result contract.",
+      "command": "npm run lab -- research",
+      "verifyCommand": "npm run verify -- research",
+      "steps": [
+        "Give each worker a non-overlapping source scope and explicit result contract.",
+        "Start independent readers concurrently and keep synthesis dependent on their evidence.",
+        "Retry transient failures within a budget; preserve partial findings for permission failures.",
+        "Retain source, location and date alongside every claim.",
+        "Mark conflicting values as contested, annotate missing coverage and assign a next owner."
+      ],
+      "exercises": [
+        "Use a gate to prove both workers start before either completes.",
+        "Make one worker time out once and then succeed.",
+        "Return useful evidence with a non-retryable permission failure.",
+        "Compare 30-day and 45-day retention claims without inventing a consensus value.",
+        "Sketch a checkpoint manifest containing task goal, completed worker outputs and pending gaps."
+      ],
+      "expectedOutcome": "The result preserves two sources, flags retention_days as contested, exposes the restricted worker gap and returns ownership to the coordinator.",
+      "readme": "research/README.md",
+      "starter": "research/starter/index.ts",
+      "solution": "research/solution/index.ts",
+      "expectedOutput": "research/expected-output.json",
+      "test": "tests/research.test.ts"
+    },
+    {
+      "id": "mcp",
+      "title": "Constrained MCP document integration",
+      "objectiveIds": ["2.1", "2.2", "2.3", "2.4", "2.5", "5.4"],
+      "description": "Create the SDK server, register a docs://catalog resource and a read-only lookup_document tool.",
+      "command": "npm run lab -- mcp",
+      "verifyCommand": "npm run verify -- mcp",
+      "steps": [
+        "Create the SDK server, register a docs://catalog resource and a read-only lookup_document tool.",
+        "Connect a real SDK client over InMemoryTransport rather than mocking the protocol.",
+        "Constrain document IDs with a schema instead of accepting arbitrary URLs.",
+        "Differentiate a found document, a successful empty result and an explicit permission failure.",
+        "Use catalog metadata to reduce exploratory tool calls; choose Glob for paths and Grep for content when exploring local files."
+      ],
+      "exercises": [
+        "List tools/resources through the client, not by inspecting the server implementation.",
+        "Read the public catalog and prove it does not expose the restricted document body.",
+        "Query design-1, missing-9 and private-1 and compare recovery decisions.",
+        "Submit a URL and an absent ID and verify schema rejection occurs before lookup."
+      ],
+      "expectedOutcome": "The client discovers one constrained tool and one resource, returns the approved document with provenance and receives a non-retryable ACCESS_DENIED result for the restricted document.",
+      "readme": "mcp/README.md",
+      "starter": "mcp/starter/index.ts",
+      "solution": "mcp/solution/index.ts",
+      "expectedOutput": "mcp/expected-output.json",
+      "test": "tests/mcp.test.ts"
+    },
+    {
+      "id": "ci-review",
+      "title": "Independent CI review and evaluation",
+      "objectiveIds": ["3.6", "4.1", "4.2", "4.6", "5.5"],
+      "description": "Define observable defects and exclusions before asking for review findings.",
+      "command": "npm run lab -- ci-review",
+      "verifyCommand": "npm run verify -- ci-review",
+      "steps": [
+        "Define observable defects and exclusions before asking for review findings.",
+        "Validate findings against a schema containing file, line, severity, evidence and correction.",
+        "Keep the independent reviewer input separate from generator reasoning and answer labels.",
+        "Compute precision and recall on a labeled fixture, including unreported true defects.",
+        "Calibrate confidence claims against observed outcomes before routing cases toward automation."
+      ],
+      "exercises": [
+        "Reject a finding with line zero or vague evidence.",
+        "Exclude style-only complaints without imposing a quota of findings.",
+        "Compute metrics when one true defect is reported and another is missed.",
+        "Show that a 99% confidence claim with no calibration history still routes to a human.",
+        "Supply three boundary examples for your review criteria and explain each label."
+      ],
+      "expectedOutcome": "The fixture reports null-total, gives precision 1 and recall 0.5, and routes the insufficiently calibrated result to human review.",
+      "readme": "ci-review/README.md",
+      "starter": "ci-review/starter/index.ts",
+      "solution": "ci-review/solution/index.ts",
+      "expectedOutput": "ci-review/expected-output.json",
+      "test": "tests/ci-review.test.ts"
+    },
+    {
+      "id": "extraction",
+      "title": "Validated extraction and batch recovery",
+      "objectiveIds": ["4.3", "4.4", "4.5", "5.5"],
+      "description": "Represent missing purchase order data with null and retain source document/page.",
+      "command": "npm run lab -- extraction",
+      "verifyCommand": "npm run verify -- extraction",
+      "steps": [
+        "Represent missing purchase order data with null and retain source document/page.",
+        "Separate JSON parsing, schema validation and semantic checks.",
+        "Check source agreement and recompute subtotal plus tax deterministically.",
+        "Feed precise discrepancies into bounded correction; route unresolved documents to review.",
+        "Correlate out-of-order batch responses by custom_id and preserve expired, errored, canceled and pending states."
+      ],
+      "exercises": [
+        "Test malformed JSON, a numeric string and a source-mismatched total separately.",
+        "Reject an invented purchase order even when the JSON schema accepts a string.",
+        "Return the fixture error once, then a corrected total; assert two attempts.",
+        "Keep a permanently incorrect extraction bounded at two attempts.",
+        "Handle out-of-order results, duplicate IDs, unknown IDs and an absent result."
+      ],
+      "expectedOutcome": "The invoice is corrected on attempt two; invoice-42 is succeeded with 12000 cents and invoice-43 is expired.",
+      "readme": "extraction/README.md",
+      "starter": "extraction/starter/index.ts",
+      "solution": "extraction/solution/index.ts",
+      "expectedOutput": "extraction/expected-output.json",
+      "test": "tests/extraction.test.ts"
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import bash from "highlight.js/lib/languages/bash";
 import yaml from "highlight.js/lib/languages/yaml";
 import markdown from "highlight.js/lib/languages/markdown";
 import javascript from "highlight.js/lib/languages/javascript";
+import typescript from "highlight.js/lib/languages/typescript";
 import plaintext from "highlight.js/lib/languages/plaintext";
 for (const [name, language] of Object.entries({
   json,
@@ -13,6 +14,7 @@ for (const [name, language] of Object.entries({
   yaml,
   markdown,
   javascript,
+  typescript,
   plaintext,
 }))
   hljs.registerLanguage(name, language);
@@ -47,19 +49,29 @@ const chunks = chapters.map((c, i) => ({
   html: marked.parser(c.tokens),
 }));
 if (chunks.length !== 5) throw Error("Expected exactly five handbook chapters");
+const { buildCourse } = await import("./build-course.mjs");
+const courseBuild = await buildCourse();
 await writeFile(
   "dist/data.json",
   JSON.stringify({
     domains,
     questions,
-    cards,
+    cards: [...cards, ...courseBuild.cards],
+    courseSummary: courseBuild.catalogue.totals,
     labs,
     planner,
     resources,
     handbook: chunks,
   }),
 );
-for (const name of ["styles.css", "themes.css", "app.js", "core.js"])
+for (const name of [
+  "styles.css",
+  "themes.css",
+  "app.js",
+  "core.js",
+  "course-core.js",
+  "course-ui.js",
+])
   await copyFile(`src/${name}`, `dist/${name}`);
 const themeCSS = await readFile("src/themes.css", "utf8");
 const backgrounds = Object.fromEntries(
@@ -80,5 +92,5 @@ await copyFile("src/handbook.md", "dist/handbook.md");
 await copyFile("src/cheatsheet.md", "dist/cheatsheet.md");
 await writeFile("dist/.nojekyll", "");
 console.log(
-  `Built ${chunks.length} chapters, ${questions.length} original questions, ${cards.length} flashcards, ${labs.length} labs.`,
+  `Built ${chunks.length} quick chapters, 30 objective lessons, 90 checks, 300 independent exam questions, ${questions.length} preserved foundation questions, 160 flashcards and six runnable labs.`,
 );

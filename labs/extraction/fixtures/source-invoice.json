@@ -1,0 +1,9 @@
+{
+  "invoiceNumber": "INV-42",
+  "currency": "EUR",
+  "subtotalCents": 10000,
+  "taxCents": 2000,
+  "totalCents": 12000,
+  "purchaseOrder": null,
+  "source": { "document": "invoice-42.txt", "page": 1 }
+}

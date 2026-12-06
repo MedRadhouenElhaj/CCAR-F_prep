@@ -1,0 +1,7 @@
+{
+  "requirements": [
+    "Missing invoice amounts must be reviewed, not interpreted as zero.",
+    "Invoices in different currencies cannot be added."
+  ],
+  "diff": "- return amount;\n+ return amount ?? 0;"
+}

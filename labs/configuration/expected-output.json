@@ -1,0 +1,9 @@
+{
+  "swiftRules": [".claude/rules/testing.md"],
+  "typescriptRules": [".claude/rules/testing.md", ".claude/rules/api.md"],
+  "skill": {
+    "isolated": true,
+    "preapproved": ["Read", "Grep", "Glob"],
+    "securityBoundary": "permission-settings"
+  }
+}

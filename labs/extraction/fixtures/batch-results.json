@@ -1,0 +1,7 @@
+[
+  { "custom_id": "invoice-43", "result": { "type": "expired" } },
+  {
+    "custom_id": "invoice-42",
+    "result": { "type": "succeeded", "message": { "totalCents": 12000 } }
+  }
+]

@@ -1,0 +1,1169 @@
+[
+  {
+    "id": "4.1",
+    "title": "Observable prompt criteria",
+    "labId": "ci",
+    "theory": "An automated reviewer needs a decision policy, not an adjective. “Be conservative” leaves the model to invent its own meaning of relevance, severity and confidence. Define an observable defect as a behavior that contradicts a requirement, produces an incorrect result, violates a security boundary or causes a concrete failure. State which evidence must accompany a finding: changed location, triggering input, expected behavior, observed consequence and proposed correction.\n\nPrecision measures how many reported findings are real; recall measures how many real defects were found. They answer different questions. A reviewer that reports nothing has no useful coverage even if it avoids false alarms. Conversely, a long list of speculative findings can cause developers to ignore the entire review. Keep a labeled evaluation set containing both genuine defects and acceptable local patterns, and compare prompt versions on that same set.\n\nSeverity should describe impact and reach. A production authorization bypass and a failure on a rare malformed file should not receive the same label merely because both are bugs. When one category is consistently noisy, temporarily remove that category from blocking decisions, repair its examples and criteria, and re-enable it after evaluation. Treat this as measured policy refinement rather than telling the model to sound more confident.",
+    "example": "A review run reports 30 findings. Human adjudication confirms 24; six are false alarms. A seeded test set contains 40 real defects: precision is `24/30 = 80%`, recall is `24/40 = 60%`.\n\n| Category | Report when | Exclude |\n|---|---|---|\n| Authorization | A changed execution path bypasses a required check | A different but equivalent validation style |\n| Correctness | A concrete input produces a wrong result | Unproven future refactoring concerns |\n| Documentation | A claim contradicts the implementation | A wording preference |\n\n```json\n{\"file\":\"refund.ts\",\"line\":42,\"severity\":\"high\",\"category\":\"authorization\",\"evidence\":\"unverified account reaches refund execution\",\"suggested_fix\":\"gate execution on verified identity\"}\n```\nThe finding is actionable because another engineer can reproduce and classify it.",
+    "tradeoffs": [
+      {
+        "choice": "Category rules",
+        "benefit": "Produce stable, inspectable inclusion decisions",
+        "cost": "Require maintained examples and evaluation data"
+      },
+      {
+        "choice": "Confidence-only filtering",
+        "benefit": "Easy to add to a prompt",
+        "cost": "Can hide real defects without removing systematic false positives"
+      },
+      {
+        "choice": "Disable one noisy category",
+        "benefit": "Restores usefulness of remaining findings",
+        "cost": "Reduces coverage until that category is repaired"
+      }
+    ],
+    "pitfalls": [
+      "Do not require a fixed number of findings per file; quotas encourage invented defects.",
+      "Do not treat more severe wording as evidence of higher impact.",
+      "Do not evaluate precision alone while ignoring defects the reviewer missed."
+    ],
+    "exercise": [
+      "Label ten real defects and ten acceptable patterns in the CI fixture.",
+      "Write inclusion and exclusion rules for each category.",
+      "Run two prompt policies against the same examples and calculate precision and recall.",
+      "Document which category should block CI and which needs further refinement."
+    ],
+    "solution": "Use exact category boundaries and retain the evidence for every label. Count confirmed reports, rejected reports and missed seeded defects separately. If documentation warnings have poor precision, make them nonblocking while keeping authorization checks active. Add examples demonstrating an actual documentation contradiction versus harmless wording, then rerun the held-out set before restoring blocking behavior. Changing the confidence threshold alone does not establish that the revised policy is better.",
+    "summary": "Explicit evidence and category boundaries make review policies measurable; confidence language alone does not.",
+    "flow": [
+      "Define reportable behavior",
+      "Evaluate labeled examples",
+      "Inspect false positives and misses",
+      "Refine one policy boundary"
+    ],
+    "checks": [
+      {
+        "stem": "A review prompt says “report only high-confidence bugs,” but style warnings remain noisy. What is the strongest next change?",
+        "options": [
+          "Define reportable categories, exclusions and concrete examples.",
+          "Increase the required confidence number without evaluation.",
+          "Require at least one finding for every file.",
+          "Replace the output format with a longer paragraph."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Category boundaries directly address the observed ambiguity. Confidence wording, quotas and verbosity do not define what qualifies as a defect."
+      },
+      {
+        "stem": "A reviewer reports 20 findings and 15 are confirmed. What is its precision?",
+        "options": [
+          "25%.",
+          "15%.",
+          "The percentage of all seeded defects it found.",
+          "75%."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "Precision is confirmed reports divided by all reports: 15/20. Recall requires the total number of real defects, which is not given."
+      },
+      {
+        "stem": "Only one review category has a high false-positive rate. What preserves useful review coverage?",
+        "options": [
+          "Treat all findings in that category as critical.",
+          "Automatically accept every dismissal as proof the model is wrong.",
+          "Temporarily make that category nonblocking while refining and evaluating it.",
+          "Disable all review categories permanently."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Targeted suspension isolates the weak category while preserving reliable checks. Human dismissals still need adjudication because some may reject true findings."
+      }
+    ],
+    "principle": "Define defect categories with observable evidence and evaluate precision and recall together.",
+    "pitfall": "A finding quota rewards noise rather than correctness.",
+    "requirementNotes": {
+      "4.1-r1": "Write a rule that another reviewer could apply to a concrete diff. For example, require an input demonstrating a changed authorization bypass and exclude stylistic alternatives. Vague caution leaves the actual decision boundary unspecified, so repeated runs can classify the same pattern differently.",
+      "4.1-r2": "Track whether developers repeatedly dismiss a category and adjudicate a sample of those dismissals. False alarms consume review time and can make developers ignore valid alerts. Precision must be paired with recall so suppressing every warning is not mistaken for improved quality.",
+      "4.1-r3": "Isolate a poorly performing category from blocking CI while its prompt and examples are repaired. Preserve evaluation results and re-enable it only after improvement on representative cases. Disabling the entire reviewer discards coverage that may already be dependable.",
+      "4.1-r4": "Classify severity from consequences: affected users, reachable execution paths and recoverability. Give concrete examples for each level so an infrequent cosmetic mismatch is not ranked like a reachable security failure. The model’s emphatic language is not a severity rubric."
+    },
+    "sourceIds": [
+      "exam",
+      "structured"
+    ]
+  },
+  {
+    "id": "4.2",
+    "title": "Boundary-focused examples",
+    "labId": "ci",
+    "theory": "Few-shot prompting teaches a decision boundary by demonstration. Start with a clear task and output contract, then add a small set of examples that explain difficult distinctions. The useful unit is not merely an input and answer: include the evidence that makes one answer preferable to plausible alternatives. The learner should be able to apply the principle to a new case rather than match a phrase from the example.\n\nSelect contrasting cases. A review classifier benefits from one unsafe pattern, one superficially similar acceptable pattern and one boundary case with a qualifier that changes the result. Extraction examples should vary document layout and notation while keeping the target schema stable. If every positive example contains the same keyword or file shape, the model can learn an accidental shortcut instead of the intended judgment.\n\nKeep the examples separate from untrusted task data and evaluate on unseen cases. Adding a worked example that is identical to a failed evaluation item can improve that item without improving generalization. A small, well-chosen set is easier to inspect for contradictions than a huge demonstration transcript. Version the examples and evaluate the same held-out cases after changes so progress reflects a better decision rule.",
+    "example": "Consider a documentation reviewer:\n\n| Input evidence | Desired decision | Reason |\n|---|---|---|\n| Comment promises sorted output; function returns insertion order | Report correctness/documentation mismatch | The claim changes observable caller expectations |\n| Comment says “fetch records”; function calls a helper that fetches them | Do not report | Delegation still satisfies the claim |\n| Comment promises fresh data; code returns cache only while a documented TTL is valid | Inspect TTL requirement before deciding | The qualifier determines whether the promise is violated |\n\n```json\n{\"decision\":\"report\",\"location\":\"catalog.ts:18\",\"issue\":\"ordering promise is not met\",\"evidence\":\"insertion order differs from advertised sorting\",\"suggested_fix\":\"sort output or correct the contract\"}\n```\nInclude the same fields in every positive example and an explicit non-report decision for acceptable cases.",
+    "tradeoffs": [
+      {
+        "choice": "Boundary examples",
+        "benefit": "Teach distinctions that rules leave ambiguous",
+        "cost": "Require careful labels and rationale"
+      },
+      {
+        "choice": "Only easy positives",
+        "benefit": "Quick to collect",
+        "cost": "Encourage over-reporting similar harmless cases"
+      },
+      {
+        "choice": "Many copied examples",
+        "benefit": "Cover more surface forms",
+        "cost": "Increase context and risk inconsistent labels"
+      }
+    ],
+    "pitfalls": [
+      "Do not use the test set as the demonstration set.",
+      "Do not label two equivalent patterns differently without explaining the deciding qualifier.",
+      "Do not vary the expected schema between examples unless version changes are explicit."
+    ],
+    "exercise": [
+      "Choose three ambiguous CI review cases and write a label plus rationale for each.",
+      "Include one acceptable pattern that resembles a genuine defect.",
+      "Add two extraction examples using different document layouts but the same output schema.",
+      "Test unseen paraphrases and inspect whether the stated rationale still applies."
+    ],
+    "solution": "Use the output contract consistently, then vary evidence and layout. The delegated-fetch example is a negative case because indirect implementation still fulfills the documented behavior. The TTL example must preserve its qualifier rather than treating every cache as stale. For extraction, demonstrate a purchase order in a table and another in prose; both should populate the same field only when the source explicitly contains it. Evaluate fresh cases so improved scores reflect transferable distinctions.",
+    "summary": "Choose examples for the ambiguity they resolve, not their superficial similarity to a test item.",
+    "flow": [
+      "State task and schema",
+      "Demonstrate contrasting cases",
+      "Apply to unseen evidence",
+      "Evaluate generalization"
+    ],
+    "checks": [
+      {
+        "stem": "Which example set best teaches a classifier to distinguish defects from local conventions?",
+        "options": [
+          "Examples whose output schemas disagree.",
+          "A genuine defect, a similar acceptable pattern and an ambiguous case with rationale.",
+          "Three copies of the same easy defect.",
+          "A large collection without labels."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Contrasting labeled cases expose the relevant boundary. Repetition and unlabeled material do not explain why a similar case should be accepted."
+      },
+      {
+        "stem": "Accuracy rises only on examples copied into the prompt. What remains unproven?",
+        "options": [
+          "Generalization to held-out cases.",
+          "Whether the prompt contains examples.",
+          "Whether the model can reproduce a seen answer.",
+          "Whether the evaluation examples have text."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Success on demonstrations can be memorization or shortcut matching. Use unseen cases to test the intended principle."
+      },
+      {
+        "stem": "An extractor fails on prose invoices after learning only table invoices. What example change addresses the gap?",
+        "options": [
+          "Invent optional source fields in every example.",
+          "Change the schema for each new layout.",
+          "Remove the source text from demonstrations.",
+          "Add correct prose extraction examples while retaining the same schema."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "Varying layout while holding the target contract constant teaches structural generalization. Fabrication and inconsistent schemas introduce new errors."
+      }
+    ],
+    "principle": "Contrastive boundary examples teach judgment; held-out cases test whether that judgment transfers.",
+    "pitfall": "Easy repeated positives can teach a keyword shortcut instead of the intended rule.",
+    "requirementNotes": {
+      "4.2-r1": "A small set of carefully selected examples should cover the uncertainty that instructions alone failed to resolve. Explain the deciding evidence in each case. Ten near-identical positive demonstrations add less useful information than a positive/negative pair differing in one meaningful requirement.",
+      "4.2-r2": "Include location, issue, severity, evidence and suggested correction consistently when those are required downstream. Show why the selected action beats its plausible alternative. Otherwise the model may learn the category but still produce findings that automation cannot consume.",
+      "4.2-r3": "Demonstrate a harmless implementation pattern beside a real failure with a similar appearance. For example, delegation through a wrapper is not itself a broken contract. Explicit negative examples counter an overbroad rule that would incorrectly flag every wrapper.",
+      "4.2-r4": "Vary invoice layouts, inline citations, bibliographies and informal units in examples while preserving the desired extraction fields. Retain the source location for each value. This teaches the model to locate equivalent evidence across formats rather than infer facts from one familiar template."
+    },
+    "sourceIds": [
+      "exam",
+      "structured"
+    ]
+  },
+  {
+    "id": "4.3",
+    "title": "Structured outputs and schema design",
+    "labId": "extraction",
+    "theory": "Structured output is an interface contract between probabilistic inference and deterministic software. First decide what the consumer needs to represent: present values, genuine absence, ambiguity and categories that may expand. A field that cannot express “not supplied” pressures the model to fill a gap with an invented value. Make the representation fit the evidence rather than making the evidence appear to fit a rigid contract.\n\nSeparate three validations. Parsing asks whether the bytes form JSON. Schema validation checks permitted fields, required keys and value types. Semantic validation checks whether values match their source and satisfy business relationships. A numeric total can be perfectly schema-valid and still be copied from the wrong invoice. A constrained output mechanism removes classes of formatting failures; it does not prove that the interpretation is correct or authorize any later action.\n\nThe frozen guide emphasizes tool use with JSON schemas and tool-choice policies. Current Claude documentation additionally distinguishes JSON output through `output_config.format` from strict tool arguments through `strict: true`. Forced `any` or named-tool selection is not supported by every current model/setting. Pin a supported model and SDK, verify capability, and keep the guide’s exam concepts separate from runnable configuration. Do not retry an unsupported parameter indefinitely.",
+    "example": "An invoice explicitly supplies a total and currency but no purchase order. This result preserves absence:\n\n```json\n{\"invoice_number\":\"A-41\",\"currency\":\"EUR\",\"total\":120,\"purchase_order\":null,\"category\":\"other\",\"category_detail\":\"credit adjustment\"}\n```\n\nA useful schema permits `purchase_order` to be a string or null. It can require the key while allowing null; an optional key and a nullable value express different contracts. Require `category_detail` in application validation when category is `other`. Normalize `€120,00` into numeric `120` and currency `EUR` only under an explicit locale rule. If the document locale is ambiguous, represent the ambiguity instead of silently choosing a decimal convention.",
+    "tradeoffs": [
+      {
+        "choice": "Constrained JSON text",
+        "benefit": "Fits software consumers without a tool execution step",
+        "cost": "Requires supported schema features and semantic checks"
+      },
+      {
+        "choice": "Strict tool arguments",
+        "benefit": "Fits a real tool invocation contract",
+        "cost": "Does not guarantee authorized or successful execution"
+      },
+      {
+        "choice": "Prompt-only JSON requests",
+        "benefit": "Simple to prototype",
+        "cost": "Can still produce malformed or mismatched output"
+      }
+    ],
+    "pitfalls": [
+      "Do not call every schema-valid value factually correct.",
+      "Do not require a non-null field for information the source may omit.",
+      "Do not assume forced tool choice is universally supported across current models."
+    ],
+    "exercise": [
+      "Define an invoice schema with nullable purchase order and explicit ambiguity handling.",
+      "Validate a valid-shaped result whose total came from the wrong page.",
+      "Add an other/detail category rule and locale normalization policy.",
+      "Document which constrained-output mechanism the selected model supports."
+    ],
+    "solution": "Keep missing purchase order as null, preserve a source reference for the total, and reject the wrong-page result during semantic validation even though it passes the schema. Enforce the category/detail relationship in deterministic validation if the supported schema subset cannot express it. Normalize currency formatting only when locale evidence is adequate. In the live adapter, check model support and use the documented constrained JSON or strict-tool mechanism rather than treating a prompt request as a format guarantee.",
+    "summary": "Constrain structure, represent absence honestly, and validate meaning against evidence.",
+    "flow": [
+      "Design evidence-compatible fields",
+      "Choose supported output control",
+      "Validate shape",
+      "Validate source meaning"
+    ],
+    "checks": [
+      {
+        "stem": "A JSON invoice result passes its schema but contains another customer’s total. What failed?",
+        "options": [
+          "The numeric field type necessarily failed.",
+          "The tool was necessarily authorized.",
+          "Semantic validation.",
+          "JSON parsing necessarily failed."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "The value has a legal shape but is wrong for the source. Parsing and schema validity cannot establish source agreement or authorization."
+      },
+      {
+        "stem": "A required field may be absent from an invoice. Which representation can preserve honesty?",
+        "options": [
+          "A fabricated purchase order that looks plausible.",
+          "A required key whose value permits null, with instructions for true absence.",
+          "A required nonempty string filled with a guess.",
+          "The invoice total copied into every unknown field."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Nullable values let a stable interface represent absent evidence. A guessed string satisfies shape while corrupting meaning."
+      },
+      {
+        "stem": "A live model rejects named forced tool selection. What should the implementation do?",
+        "options": [
+          "Check model support and use a supported control path.",
+          "Retry the identical unsupported configuration forever.",
+          "Assume every newer model supports every old setting.",
+          "Treat the rejection as a successful extraction."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Tool-choice support is model/setting dependent. A configuration error is not recovered by blind retries or by declaring success."
+      }
+    ],
+    "principle": "Schema compliance constrains representation; semantic checks establish whether the extracted interpretation is supported.",
+    "pitfall": "A schema that forbids genuine absence can encourage fabricated values.",
+    "requirementNotes": {
+      "4.3-r1": "Choose a supported constrained-output mechanism for the consumer’s interface: JSON text for a data response or strict arguments for an actual tool call. The current API documents these separately. A natural-language request to “return JSON” is not equivalent to either constraint.",
+      "4.3-r2": "Run parsing, schema validation and source/business validation as distinct stages with distinct errors. A total from the wrong document may pass the first two stages. Preserve source identifiers so the third stage can check the intended invoice rather than only arithmetic.",
+      "4.3-r3": "Use automatic selection when tool use is optional and a supported required/named choice when the workflow truly needs it. Forced selection does not prove argument truth. Check the actual model’s compatibility; unsupported choices should trigger configuration recovery, not an endless inference retry.",
+      "4.3-r4": "Decide whether consumers need an absent key or an explicit null value. A stable extraction record often requires the key but allows null, making absence visible. If an external document would be needed to obtain the value, label it unavailable rather than filling it from convention.",
+      "4.3-r5": "Use a controlled unknown/unclear state for ambiguous source evidence, and an other/detail pattern for valid categories outside the current enum. Validate their relationships so “other” without explanation cannot silently hide an unusable classification.",
+      "4.3-r6": "State locale, units and normalization policy alongside the schema. Converting a comma decimal to a number is an interpretation, not just formatting. Preserve the raw source string and location when needed to review ambiguous transformations."
+    },
+    "sourceIds": [
+      "exam",
+      "structured",
+      "tools"
+    ]
+  },
+  {
+    "id": "4.4",
+    "title": "Validation and corrective feedback",
+    "labId": "extraction",
+    "theory": "A correction loop should react to a diagnosed error, not merely request a different answer. Validate the first extraction deterministically, classify failures and construct targeted feedback. A useful retry receives the source document, the previous result and the exact discrepancy. This gives the model evidence for revision and prevents a vague “try again” instruction from changing fields that were already correct.\n\nNot all failures are recoverable by inference. A formatting mismatch or a value placed in the wrong field may be corrected from the provided document. A purchase order that exists only in an unavailable contract cannot be recovered by repeated prompting. Bound retries, preserve the reason for stopping and route unresolved cases to a human or to a workflow that can obtain the missing source.\n\nValidation also produces learning signals for the architecture. Track recurring failure patterns by document layout, field and prompt version. For code review, a `detected_pattern` field helps group findings that developers dismiss for the same underlying reason. Treat dismissals as evidence to investigate, not automatic ground truth. For documents containing conflicting totals, retain both the stated value and a calculated value instead of silently replacing the source claim.",
+    "example": "Suppose the source states subtotal 100, tax 20 and total 130. The extractor reproduces all three correctly, so the conflict is in the source, not necessarily in transcription.\n\n```ts\nconst calculatedTotal = invoice.subtotal + invoice.tax;\nconst conflictDetected = Math.abs(calculatedTotal - invoice.statedTotal) > 0.01;\nconst feedback = {\n  field: \"statedTotal\",\n  sourceValue: invoice.statedTotal,\n  calculatedTotal,\n  conflictDetected,\n  action: \"preserve both values and flag review\"\n};\n```\n\n| Situation | Recovery |\n|---|---|\n| OCR placed tax in total | Retry with the precise field error and source |\n| Source arithmetic disagrees | Preserve the conflict and request review |\n| Referenced contract is absent | Obtain that source or return unavailable |\n",
+    "tradeoffs": [
+      {
+        "choice": "Specific corrective retry",
+        "benefit": "Targets errors while preserving evidence",
+        "cost": "Adds another inference and requires a bounded policy"
+      },
+      {
+        "choice": "Silent arithmetic overwrite",
+        "benefit": "Produces a tidy number quickly",
+        "cost": "Erases a real contradiction in the source"
+      },
+      {
+        "choice": "Immediate human review for every issue",
+        "benefit": "Avoids repeated model correction",
+        "cost": "Consumes reviewer capacity on simple recoverable mistakes"
+      }
+    ],
+    "pitfalls": [
+      "Do not retry missing source facts as though they were formatting errors.",
+      "Do not overwrite a stated total without recording the discrepancy.",
+      "Do not treat developer dismissals as automatically correct labels."
+    ],
+    "exercise": [
+      "Extract the provided conflicting invoice fixture and compute its total.",
+      "Classify transcription, schema and source-conflict failures separately.",
+      "Construct one targeted retry payload for a recoverable field-placement error.",
+      "Log the detected pattern and stop reason for an unrecoverable absent document."
+    ],
+    "solution": "For the conflicting invoice, output stated total 130, calculated total 120 and a true conflict flag with source references. A retry should not be instructed to force agreement by rewriting the source. For the OCR fixture, return the original page plus a message identifying which numeric token belongs in which field. Use a finite retry budget; when evidence is unavailable, stop with an explicit unresolved state and a request for the missing document.",
+    "summary": "Correction requires a diagnosis and evidence; source contradictions should survive the correction process.",
+    "flow": [
+      "Extract with provenance",
+      "Validate independently",
+      "Classify the failure",
+      "Correct or route unresolved evidence"
+    ],
+    "checks": [
+      {
+        "stem": "The source itself has inconsistent totals. What should the extractor preserve?",
+        "options": [
+          "Only the calculated total while pretending the source agreed.",
+          "A random value between both totals.",
+          "A schema error indicating all numeric fields are invalid.",
+          "The stated total, calculated total and an explicit conflict flag."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "Keeping both values distinguishes source inconsistency from transcription error. A tidy overwrite destroys evidence needed for review."
+      },
+      {
+        "stem": "Which retry payload best supports a recoverable extraction correction?",
+        "options": [
+          "A different unrelated document.",
+          "A claim that the first answer was definitely correct.",
+          "Original source, failed result and precise validation errors.",
+          "Only the words “try again.”"
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Targeted evidence identifies what must change. Vague feedback or unrelated context does not diagnose the error."
+      },
+      {
+        "stem": "A needed value exists only in a contract that was never provided. What fits?",
+        "options": [
+          "Suppress the missing field while marking the extraction complete.",
+          "Obtain the contract or report that the value is unavailable.",
+          "Keep retrying the same invoice indefinitely.",
+          "Invent the most common contract value."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Inference cannot recover absent evidence reliably. The system should expose the missing dependency rather than conceal it."
+      }
+    ],
+    "principle": "Preserve stated evidence separately from computed validation results and stop retries when the source cannot answer.",
+    "pitfall": "Blind correction can convert an honestly detected source conflict into a fabricated clean result.",
+    "requirementNotes": {
+      "4.4-r1": "A targeted correction request should include enough source context to locate the disputed value, the failed output and an actionable discrepancy. For a wrong field placement, identify the two fields and their supporting source tokens. A generic retry provides no reason to prefer a better interpretation.",
+      "4.4-r2": "Classify evidence availability before retrying. An OCR/format issue may be recoverable from the same page; a referenced external contract is a missing dependency. Repeated inference against the same incomplete source can increase fabricated certainty without adding information.",
+      "4.4-r3": "Capture a stable detected-pattern identifier with review findings and developer dismissal reasons. Grouping by pattern reveals systematic false positives that aggregate counts hide. Human adjudication is still needed before treating every dismissal as a correct negative example.",
+      "4.4-r4": "Validate arithmetic, units and field placement after structural validation. Two numeric fields may be valid individually while their relationship is impossible. Keep this failure category distinct from malformed JSON so recovery can target interpretation rather than syntax.",
+      "4.4-r5": "Store source-stated and independently calculated values separately, with a conflict flag and locations. This supports review when the document is inconsistent. Replacing the source value with the calculation without explanation hides whether the model corrected a mistake or merely changed evidence."
+    },
+    "sourceIds": [
+      "exam",
+      "structured"
+    ]
+  },
+  {
+    "id": "4.5",
+    "title": "Latency-aware batch processing",
+    "labId": "extraction",
+    "theory": "Batch processing trades immediate interaction for efficient independent work. The guide describes a 50% token discount and a processing window of up to 24 hours; current pricing and supported models must still be checked before running a workload. A cheaper request is not automatically a suitable request. The workflow’s completion deadline, dependency structure and failure policy determine whether asynchronous processing fits.\n\nAccount for waiting time before submission as well as processing time. If documents arrive continuously but are submitted only once per day, some documents can wait almost a day before the batch even begins. Add validation, retrieval and possible recovery time to the advertised processing window. A batch that fits an overnight reporting window may be inappropriate for a pull-request check that blocks a developer for seconds.\n\nTreat every batch item as an independently tracked operation. Assign a unique custom identifier and join results by that identifier, not by result order. Record success, failure and expiration explicitly. Retry only affected items with a suitable change, such as chunking an oversized document. A single batch item is not an interactive agent session that can execute tools, receive their results and continue mid-request; perform such dependent orchestration outside the item.",
+    "example": "A reporting contract requires completion within 30 hours of arrival. With a 24-hour processing allowance and a 4-hour collection interval, the maximum planned collection-plus-processing time is 28 hours, leaving two hours for other stages. That margin is a planning allowance, not a provider latency guarantee.\n\n```ts\nconst pending = new Map(jobs.map(job => [job.custom_id, job]));\nfor (const result of results) {\n  const job = pending.get(result.custom_id);\n  if (!job) throw new Error(\"Unrecognized result identifier\");\n  if (result.status === \"succeeded\") persistValidated(job, result);\n  else enqueueRecovery(job, result.status);\n}\n```\nPilot the prompt on representative document types before submitting thousands of items; otherwise one prompt defect becomes thousands of failed extractions.",
+    "tradeoffs": [
+      {
+        "choice": "Synchronous requests",
+        "benefit": "Meet interactive latency needs",
+        "cost": "May cost more and need concurrency management"
+      },
+      {
+        "choice": "Independent batches",
+        "benefit": "Fit large latency-tolerant workloads efficiently",
+        "cost": "Need scheduling, correlation and expiry handling"
+      },
+      {
+        "choice": "Blind whole-batch resubmission",
+        "benefit": "Simple implementation",
+        "cost": "Duplicates successful work and wastes cost"
+      }
+    ],
+    "pitfalls": [
+      "Do not promise a short interactive SLA from a 24-hour batch window.",
+      "Do not join result arrays to input arrays by position.",
+      "Do not resubmit all successful documents because a few items failed."
+    ],
+    "exercise": [
+      "Calculate worst-case collection and processing time for the fixture workload.",
+      "Assign custom IDs and process results arriving in a different order.",
+      "Handle one failed item and one expired item without duplicating successes.",
+      "Compare the batch choice with a blocking CI request and explain the latency difference."
+    ],
+    "solution": "Use the stable custom ID to associate each response with its source document. Keep validated successful outputs and retry only failed or expired IDs. If a failure indicates too much context, reduce or chunk the document before retrying instead of repeating the same request. For the 30-hour target, the four-hour collection cadence leaves a finite margin; validate that downstream checks and retry policy fit it. Use a synchronous path for the blocking CI case.",
+    "summary": "Optimize cost inside the latency and dependency constraints, not instead of them.",
+    "flow": [
+      "Pilot representative inputs",
+      "Submit independent identified jobs",
+      "Join individual outcomes",
+      "Recover only unresolved jobs"
+    ],
+    "checks": [
+      {
+        "stem": "A PR gate needs a result within seconds. Why is batch processing a poor fit?",
+        "options": [
+          "Its asynchronous processing window does not meet the blocking latency requirement.",
+          "It cannot ever process text.",
+          "A discount guarantees immediate completion.",
+          "Its results cannot be identified."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "The constraint is latency, not text capability. Asynchronous efficiency cannot satisfy an immediate blocking requirement by itself."
+      },
+      {
+        "stem": "Batch results arrive out of order. How should they be joined to inputs?",
+        "options": [
+          "By their array positions.",
+          "By whichever title looks similar.",
+          "By assuming all results belong to the first input.",
+          "By a unique custom identifier assigned to each request."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "Stable identifiers preserve request/result correspondence independently of ordering."
+      },
+      {
+        "stem": "Five of a thousand batch items fail because their documents are too large. What should be retried?",
+        "options": [
+          "Only the successful items.",
+          "No items, while declaring all outputs successful.",
+          "Those five IDs after an appropriate size/context correction.",
+          "All thousand unchanged."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Targeted recovery preserves completed work and addresses the actual error. Unchanged whole-batch retries duplicate costs and do not fix oversized inputs."
+      }
+    ],
+    "principle": "Batch result correlation and selective recovery are as important as submission cost.",
+    "pitfall": "Ignoring queue delay can violate a deadline even when processing finishes within its advertised window.",
+    "requirementNotes": {
+      "4.5-r1": "Use the discount and maximum processing window in an end-to-end calculation, not as a blanket recommendation. Independent overnight extraction can tolerate asynchronous completion. The same mechanism can be unsuitable for an immediate workflow even when token cost is lower.",
+      "4.5-r2": "Choose synchronous requests for a blocking check and implement explicit timeout/error handling. A developer waiting on a merge decision needs a response within the workflow budget. Reporting success before the asynchronous analysis returns does not satisfy that requirement.",
+      "4.5-r3": "Include collection delay, submission, processing, validation and recovery in the deadline budget. A four-hour collection interval plus a 24-hour processing allowance already consumes 28 hours. The remaining margin must cover every other stage; it is not automatically available for unlimited retries.",
+      "4.5-r4": "Correlate outcomes using unique custom IDs because result order need not match submission order. Record each item’s terminal state and preserve successes. Retry only unresolved items after diagnosing the cause, such as changing the chunking strategy for context-limit failures.",
+      "4.5-r5": "One asynchronous request cannot act as a mid-flight interactive tool loop. If extraction depends on an external lookup, obtain that evidence first or orchestrate a later stage after the batch completes. Do not assume the provider will execute your local tools inside the batch item.",
+      "4.5-r6": "Pilot representative layouts and difficult cases before scaling the same prompt. A weak normalization rule repeated across thousands of invoices creates correlated errors. Use the pilot to refine examples and validators, then version the prompt and associate results with that version."
+    },
+    "sourceIds": [
+      "exam",
+      "batch"
+    ]
+  },
+  {
+    "id": "4.6",
+    "title": "Independent and multi-pass review",
+    "labId": "ci",
+    "theory": "Review quality depends on information independence as well as reasoning effort. A generator has already committed to assumptions about requirements and implementation. Asking that same conversation to “double-check carefully” may preserve those assumptions, especially when its earlier explanation frames the change as correct. An independent reviewer starts from the actual requirements and code rather than the generator’s confidence narrative.\n\nIndependence is not ignorance. The reviewer still needs the diff, relevant unchanged code, contracts, tests and environmental constraints. Removing the specification in the name of isolation makes accurate review impossible. Exclude the generator’s private reasoning or persuasive assurance, while retaining the evidence another engineer would need to reproduce a defect.\n\nFor large changes, divide review into complementary passes. Per-file passes examine local logic, validation and resource handling. A cross-file pass examines data flow, shared contracts and interactions that no single file reveals. A final verification stage checks findings against evidence and routes uncertain cases for human attention. Model-reported confidence is a signal to calibrate on labeled outcomes, not a substitute for reproduction or a guarantee of truth.",
+    "example": "A parser now returns prices in integer cents, but an unchanged renderer still treats them as currency units. Each file can look internally consistent.\n\n| Pass | Input focus | Expected discovery |\n|---|---|---|\n| Parser review | Parser diff and tests | Local conversion is correct |\n| Renderer review | Renderer and its contract | Rendering logic assumes units |\n| Integration review | Producer/consumer data flow | Contract mismatch multiplies displayed prices |\n\n```json\n{\"finding\":\"unit contract mismatch\",\"producer\":\"parsePrice -> cents\",\"consumer\":\"renderPrice expects units\",\"reproduction\":\"12.50 becomes displayed 1250.00\",\"verification\":\"contract test fails\"}\n```\nThe integration finding is stronger than “I am 95% sure this is wrong” because it names the mismatch and a reproducible consequence.",
+    "tradeoffs": [
+      {
+        "choice": "Same-context self-review",
+        "benefit": "Cheap and retains implementation context",
+        "cost": "Can inherit the generator’s blind spots"
+      },
+      {
+        "choice": "Independent reviewer",
+        "benefit": "Challenges assumptions from requirements and evidence",
+        "cost": "Needs explicit context and adds latency"
+      },
+      {
+        "choice": "Local plus integration passes",
+        "benefit": "Balances detail with system interactions",
+        "cost": "Requires deduplication and coherent aggregation"
+      }
+    ],
+    "pitfalls": [
+      "Do not pass only the generator’s assurance to an allegedly independent reviewer.",
+      "Do not treat successful local tests as proof of integration correctness.",
+      "Do not route solely by an uncalibrated confidence percentage."
+    ],
+    "exercise": [
+      "Run local reviews on the producer and consumer fixtures separately.",
+      "Create a fresh review packet containing contracts, diff and tests.",
+      "Add a cross-file pass tracing units across the boundary.",
+      "Reproduce the finding with a contract test and record any residual uncertainty."
+    ],
+    "solution": "The independent packet includes the parser output contract, renderer expectation and representative price input. It omits the generator’s argument that both modules already passed tests. A cross-file contract test demonstrates the unit mismatch. Aggregate local findings with this integration defect, deduplicate equivalent reports and retain the reproduction. Route claims lacking enough evidence for verification rather than upgrading them because the reviewer supplied a high confidence number.",
+    "summary": "Independent context and complementary passes expose different failure modes; verify findings against requirements and evidence.",
+    "flow": [
+      "Collect a neutral review packet",
+      "Inspect local behavior",
+      "Trace cross-file contracts",
+      "Verify and route findings"
+    ],
+    "checks": [
+      {
+        "stem": "What should an independent code reviewer receive?",
+        "options": [
+          "Only a list of filenames without content.",
+          "Requirements, changed and relevant unchanged code, contracts and tests.",
+          "Only the generator’s claim that the change is correct.",
+          "No requirements, to avoid bias."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Independence removes anchoring from the generator’s reasoning, not the evidence needed to judge behavior."
+      },
+      {
+        "stem": "Both modules pass their local tests, but their units disagree. Which pass is most likely to reveal this?",
+        "options": [
+          "A cross-file integration pass.",
+          "Another naming-only pass.",
+          "A formatting pass that never follows data.",
+          "A pass counting lines of code."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "The defect is in the contract between producer and consumer, so tracing data across that boundary is necessary."
+      },
+      {
+        "stem": "A reviewer reports 98% confidence but no reproducing evidence. What should happen?",
+        "options": [
+          "Treat the percentage as proof.",
+          "Discard all requirements because confidence is high.",
+          "Assign a severe label automatically.",
+          "Seek verification or calibrated human routing before treating it as established."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "A confidence statement is not external evidence. Reproduction, source checks and calibration determine how much reliance is appropriate."
+      }
+    ],
+    "principle": "Independent reviewers need neutral evidence, and integration passes must inspect contracts between files.",
+    "pitfall": "Self-review can repeat the assumptions that caused the original implementation mistake.",
+    "requirementNotes": {
+      "4.6-r1": "Explain the anchoring mechanism explicitly: a generator’s earlier choices and explanations become part of the review context. More effort in that same frame can reinforce the original rationale. A second context provides an opportunity to derive expectations independently from the specification.",
+      "4.6-r2": "Build a neutral review packet with requirements, diff, relevant dependencies and tests. Omit the generator’s persuasive reasoning while preserving concrete execution facts. Removing all context creates an uninformed reviewer rather than an independent one.",
+      "4.6-r3": "Assign local passes to file-specific correctness and a separate integration pass to producer/consumer contracts, units and shared state. Deduplicate findings during aggregation. Without the integration pass, individually sound modules can still form a broken system.",
+      "4.6-r4": "Attach reproduction steps, source evidence or a failing test to findings when available. Use a labeled evaluation set to learn how confidence relates to actual correctness, then route uncertain cases appropriately. A high self-reported number alone must not replace verification."
+    },
+    "sourceIds": [
+      "exam",
+      "memory",
+      "structured"
+    ]
+  },
+  {
+    "id": "5.1",
+    "title": "Durable conversation context",
+    "labId": "support",
+    "theory": "Conversation context is a working set, not a durable database. In a long support exchange, a summary may retain that a customer wants a refund while losing the exact amount, order identifier, promised deadline or requested remedy. Those details can change what an authorized resolution means. Store transactional facts in an explicit structured case record and include the relevant facts whenever the model must make a consequential decision.\n\nFor stateless Messages-style calls, the application supplies the conversation and tool history required for coherent continuation. Other SDK or session abstractions may manage history on the caller’s behalf, so understand the actual interface rather than assuming permanent memory. Preserve matching tool calls and results when they affect later reasoning. A concise summary can reduce volume, but it does not replace execution state or evidence provenance.\n\nManage relevance before increasing capacity. A tool response with forty fields can spend context on internal flags while hiding the five facts needed for the task. Filter unused fields, retain units and identifiers, and organize evidence under clear headings. Place a short current-state summary near the beginning, followed by structured details and source references. This reduces positional omissions without pretending that ordering guarantees perfect attention.",
+    "example": "A customer has two orders and expects a response before Friday. A vague summary says “customer has a billing issue.” A useful persistent record is more precise:\n\n```json\n{\"case_id\":\"case-18\",\"orders\":[{\"id\":\"A-41\",\"amount\":120,\"currency\":\"EUR\",\"status\":\"duplicate-charge-under-review\"},{\"id\":\"B-09\",\"amount\":25,\"currency\":\"EUR\",\"status\":\"delivered\"}],\"customer_request\":\"explain A-41 charge; do not cancel B-09\",\"expected_reply_by\":\"2026-12-11\",\"evidence\":[{\"id\":\"lookup-7\",\"order_id\":\"A-41\"}]}\n```\n\nKeep this record outside lossy narrative summaries. Include only relevant order fields from the underlying service, but do not strip currency or the explicit instruction about the second order. The next agent can now continue without confusing the two concerns.",
+    "tradeoffs": [
+      {
+        "choice": "Full raw history",
+        "benefit": "Retains detailed conversational evidence",
+        "cost": "Can become costly and dilute relevant facts"
+      },
+      {
+        "choice": "Structured case facts plus summaries",
+        "benefit": "Keeps critical state explicit and compact",
+        "cost": "Needs application ownership and validation"
+      },
+      {
+        "choice": "Summary alone",
+        "benefit": "Reduces context quickly",
+        "cost": "Can silently lose exact constraints or identifiers"
+      }
+    ],
+    "pitfalls": [
+      "Do not reduce exact amounts or deadlines to vague phrases such as “a large refund soon.”",
+      "Do not remove units, IDs or source locations while filtering tool output.",
+      "Do not assume the model remembers a tool result that was never included in its current context."
+    ],
+    "exercise": [
+      "List the exact facts whose loss could change the support resolution.",
+      "Create a case-facts record independent of the conversation summary.",
+      "Filter the verbose fixture response to the fields needed for the next action.",
+      "Resume the fixture after compaction and verify that both order constraints remain explicit."
+    ],
+    "solution": "Persist A-41 and B-09 separately, including amount, currency, status and the customer’s instruction. Place a short “current task” summary ahead of the details, then provide relevant matched tool history. Validate the case record against the latest lookup before acting. A summary such as “billing issue” is inadequate because it loses the boundary that B-09 must not be canceled. Filtering should remove irrelevant implementation fields, not the constraints that determine a correct action.",
+    "summary": "Keep important transactional facts and execution state outside lossy summaries, then supply relevant evidence explicitly.",
+    "flow": [
+      "Extract exact case facts",
+      "Filter relevant tool evidence",
+      "Summarize current intent",
+      "Continue with explicit state"
+    ],
+    "checks": [
+      {
+        "stem": "Which information most needs explicit persistence during support compaction?",
+        "options": [
+          "Only the number of messages exchanged.",
+          "An unqualified statement that everything is nearly complete.",
+          "Exact order IDs, amounts, deadlines and customer constraints.",
+          "Only the assistant’s friendly greeting."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Precise transactional facts and constraints affect the permitted resolution. A vague narrative cannot reliably reconstruct them."
+      },
+      {
+        "stem": "A tool returns forty fields but only five matter. What should the filter retain?",
+        "options": [
+          "A guessed conclusion replacing the original evidence.",
+          "Relevant fields together with units, identifiers and provenance needed to interpret them.",
+          "Only bare numbers without units.",
+          "Every internal debug flag and no business identifiers."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Filtering should reduce irrelevant volume while preserving interpretability and traceability."
+      },
+      {
+        "stem": "A follow-up API request omits a previous tool result that matters to the task. What is unsafe to assume?",
+        "options": [
+          "That the model still knows the omitted result automatically.",
+          "That supplied tool history can inform reasoning.",
+          "That source IDs help distinguish records.",
+          "That relevant case facts can be supplied again."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "The current inference can only use available context or a supported state mechanism. Missing evidence is not recovered by assumption."
+      }
+    ],
+    "principle": "Important facts are durable application state; summaries are a compressed view of that state.",
+    "pitfall": "Compaction can erase a decisive qualifier while leaving a plausible but incomplete story.",
+    "requirementNotes": {
+      "5.1-r1": "Extract exact amounts, dates, record identifiers and explicit customer expectations into validated structured state. Keep them separate from a narrative summary, because paraphrasing “120 EUR on A-41” into “an order refund” removes facts needed to identify and authorize the correct action.",
+      "5.1-r2": "Know who owns history in the chosen interface. With stateless calls, include the relevant prior messages and matched tool results yourself. With a session abstraction, verify its retention and compaction behavior. Never infer that an omitted result remains available just because the user saw it earlier.",
+      "5.1-r3": "Filter tool outputs using the next decision’s information needs. Retain currency, time zone, identifiers and source links alongside selected values. Dropping these qualifiers can turn a smaller response into ambiguous evidence, while keeping unrelated debug fields consumes attention without helping the task.",
+      "5.1-r4": "Put current findings and task constraints up front and organize supporting evidence under explicit headings. Long inputs can suffer position-related omissions, especially when critical details sit amid noise. Structure improves retrieval but does not justify deleting source evidence or treating ordering as a guarantee.",
+      "5.1-r5": "Request structured worker returns containing key findings, relevance, evidence locations and uncertainty instead of verbose reasoning transcripts. Downstream agents have finite working context. A compact evidence contract preserves what synthesis needs while making missing coverage visible."
+    },
+    "sourceIds": [
+      "exam",
+      "tools",
+      "memory"
+    ]
+  },
+  {
+    "id": "5.2",
+    "title": "Escalation and ambiguity",
+    "labId": "support",
+    "theory": "Escalation is an architectural decision about authority, evidence and user preference. A task may be simple yet require a human because the customer explicitly asks for one. Another task may sound frustrating but still be resolvable within policy. Design separate triggers for explicit handoff requests, policy exceptions, missing authority, ambiguous records and failure to make meaningful progress rather than using one sentiment score.\n\nTreat ambiguity as missing information, not permission to guess. If a customer lookup returns two plausible accounts, ask for a distinguishing identifier before exposing details or performing writes. Likewise, a policy covering adjustments to the company’s own prices does not automatically authorize competitor price matching. When the rule is silent, identify the gap and route it to the policy owner instead of inventing a favorable interpretation.\n\nThe handoff must be useful to the next actor. Include the verified task or customer identifiers, the request, evidence, actions already performed, unresolved issues and a recommended next owner. Avoid portraying escalation as failure or forcing a customer to repeat an entire transcript. Concrete positive and negative examples teach the routing boundary more reliably than instructions to “escalate if confidence is low.”",
+    "example": "Use a routing policy with explicit reasons:\n\n| Customer or system state | Next action |\n|---|---|\n| “Please transfer me to a human.” | Initiate handoff promptly |\n| “This is frustrating; why is my receipt wrong?” | Acknowledge and investigate if authorized |\n| Two accounts match the supplied details | Request an additional identifier |\n| Request depends on a policy exception | Route to the policy owner |\n\n```json\n{\"route\":\"human\",\"reason\":\"explicit_customer_request\",\"case_id\":\"case-18\",\"verified_facts\":[\"order A-41 exists\"],\"actions_attempted\":[\"read-only lookup\"],\"pending\":[\"billing decision\"],\"next_owner\":\"billing support\"}\n```\nAn emotional tone does not negate an explicit handoff request, and a high confidence score does not supply missing authority.",
+    "tradeoffs": [
+      {
+        "choice": "Explicit policy triggers",
+        "benefit": "Makes escalation predictable and auditable",
+        "cost": "Requires maintained boundary examples"
+      },
+      {
+        "choice": "Sentiment-only routing",
+        "benefit": "Easy to compute",
+        "cost": "Confuses frustration with authority or customer preference"
+      },
+      {
+        "choice": "Guessing ambiguous matches",
+        "benefit": "Appears fast",
+        "cost": "Can expose or modify the wrong account"
+      }
+    ],
+    "pitfalls": [
+      "Do not investigate first when the customer explicitly asks for a human.",
+      "Do not choose among matching accounts using a heuristic that was never authorized.",
+      "Do not fill a policy gap with a model-generated rule."
+    ],
+    "exercise": [
+      "Classify the four routing fixtures using explicit reasons.",
+      "Write one escalation example and one authorized self-service example with similar tone.",
+      "Prepare a structured handoff that another agent can use without the transcript.",
+      "Add a clarification step for multiple matching accounts and verify that writes remain blocked."
+    ],
+    "solution": "Transfer the explicit human request promptly with the structured case summary. For frustration without such a request, acknowledge the experience and offer an authorized investigation; honor a later request to transfer. Ask the ambiguous-match customer for an additional identifier before accessing account-specific details. Route the competitor-price exception to a policy owner rather than interpreting an own-price policy as broader authority.",
+    "summary": "Escalate from explicit preference, authority boundaries and evidence gaps; clarify identity ambiguity before acting.",
+    "flow": [
+      "Identify user preference",
+      "Check authority and evidence",
+      "Clarify or resolve",
+      "Handoff with useful state"
+    ],
+    "checks": [
+      {
+        "stem": "A customer explicitly asks for a human about an easy refund. What is the appropriate next step?",
+        "options": [
+          "Investigate first because the issue is easy.",
+          "Require a low confidence score before transferring.",
+          "Ignore the request because the agent can probably solve it.",
+          "Begin the human handoff promptly with relevant case context."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "The explicit preference is an escalation trigger independent of technical complexity."
+      },
+      {
+        "stem": "Two customer accounts match an inquiry. What should happen before account-specific action?",
+        "options": [
+          "Select the first result without explanation.",
+          "Merge both customers into one record.",
+          "Ask for a distinguishing identifier.",
+          "Select whichever account has the largest purchase."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Ambiguous identity requires clarification. A convenient heuristic does not establish that the chosen account belongs to the requester."
+      },
+      {
+        "stem": "A requested exception is absent from the policy. What should the agent avoid?",
+        "options": [
+          "Preserving the facts for a handoff.",
+          "Inventing a policy extension and treating it as authorization.",
+          "Explaining the gap.",
+          "Routing the exception to an authorized owner."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Silence in policy is not delegated authority. The correct path is explicit clarification or escalation."
+      }
+    ],
+    "principle": "Human handoff requests and policy gaps are explicit routing conditions, not sentiment predictions.",
+    "pitfall": "Confidence cannot resolve ambiguous identity or grant an authority the workflow does not have.",
+    "requirementNotes": {
+      "5.2-r1": "An explicit request to speak to a human should trigger prompt routing even when the underlying question appears easy. Preserve enough verified context to avoid repetition, but do not make further investigation a prerequisite the customer must endure before transfer.",
+      "5.2-r2": "Escalate when policy is silent, an exception is needed, authority is insufficient or bounded recovery cannot make meaningful progress. State which boundary was reached. A technically capable model does not thereby gain permission to invent business policy.",
+      "5.2-r3": "Frustration alone can be acknowledged while offering an authorized resolution. It differs from “transfer me now,” which expresses an explicit preference. If the customer reiterates a wish for a human, honor that request instead of trying to win an argument about the agent’s capability.",
+      "5.2-r4": "Multiple matches are a request for more evidence, not a license to pick the most likely record. Ask for an approved distinguishing identifier and block sensitive actions until the match is established. This prevents a fluent answer from becoming a cross-account privacy or action error.",
+      "5.2-r5": "Provide contrasting escalation examples that identify the decisive fact: explicit handoff preference, policy ambiguity, missing authority or a recoverable ordinary request. Sentiment and model confidence are unreliable substitutes because they do not encode these operational boundaries."
+    },
+    "sourceIds": [
+      "exam",
+      "tools"
+    ]
+  },
+  {
+    "id": "5.3",
+    "title": "Multi-agent error propagation",
+    "labId": "research",
+    "theory": "A coordinator needs to know what failed, what remains trustworthy and what can be attempted next. A generic message such as “search unavailable” does not reveal whether the worker encountered invalid input, a timeout or denied access. Give errors structured meaning so the coordinator can choose recovery rather than infer failure from missing findings.\n\nMake local recovery proportional to the operation. A worker can retry a read-only transient timeout within a budget, correct a malformed query or return a non-retryable permission failure. External writes require additional care because a timeout may follow a successful server-side action; operation status or idempotency is needed before repeating them. Local recovery should stop when its budget or authority ends, then return partial evidence and the actions tried.\n\nPartial failure need not destroy a useful report. Keep successful sources and annotate the topic areas that could not be researched. A conclusion such as “no safety incidents were found” is materially different from “the incident database could not be accessed.” Synthesis must preserve this distinction so missing access is not misrepresented as evidence of absence. The coordinator can then request targeted follow-up, present a qualified result or hand off the unresolved dependency.",
+    "example": "Represent successful emptiness separately from failure:\n\n```ts\ntype SearchOutcome =\n  | {ok: true; records: unknown[]; query: string}\n  | {ok: false; category: \"transient\" | \"permission\";\n     retryable: boolean; attempted: string[];\n     partialSources: string[]; alternative: string};\n```\n\n| Worker outcome | What synthesis may say |\n|---|---|\n| Authorized query succeeded with zero matches | No matches for that query |\n| Database denied access | Coverage is missing because access failed |\n| Two sources retrieved before a timeout | These two findings are supported; remaining scope is unresolved |\n\nReturn the useful source IDs with the failure envelope so follow-up does not repeat completed research.",
+    "tradeoffs": [
+      {
+        "choice": "Local bounded recovery",
+        "benefit": "Resolves routine transient problems near their source",
+        "cost": "Needs retry budgets and side-effect awareness"
+      },
+      {
+        "choice": "Detailed propagation",
+        "benefit": "Lets the coordinator choose an appropriate alternative",
+        "cost": "Requires a shared error contract"
+      },
+      {
+        "choice": "Uniform empty output",
+        "benefit": "Simplifies a downstream type",
+        "cost": "Conflates absence, outage and denied access"
+      }
+    ],
+    "pitfalls": [
+      "Do not turn service failures into successful empty arrays.",
+      "Do not retry a permission denial as though it were a transient outage.",
+      "Do not erase useful partial research because one source failed."
+    ],
+    "exercise": [
+      "Implement the discriminated result for the research fixtures.",
+      "Recover from a read timeout within a finite budget.",
+      "Return denied access without retrying and keep previously retrieved sources.",
+      "Write a synthesis paragraph whose limitation matches the actual coverage gap."
+    ],
+    "solution": "For the timeout fixture, retry within the defined budget and record attempts. For denied access, stop that operation and return a non-retryable error with any partial sources. The coordinator can try an authorized alternative or disclose incomplete coverage. A successful zero-match query remains a success with an empty list; it must not be handled as the same event as an inaccessible database.",
+    "summary": "Failures are information for coordination; preserve their meaning and the evidence that survived.",
+    "flow": [
+      "Attempt scoped work",
+      "Recover locally within budget",
+      "Return partial evidence and error meaning",
+      "Synthesize with explicit gaps"
+    ],
+    "checks": [
+      {
+        "stem": "A search times out and returns an empty list labeled success. What is the architectural defect?",
+        "options": [
+          "It makes a service failure look like evidence of no matching records.",
+          "It supplies too much provenance.",
+          "It proves the query was authorized.",
+          "It guarantees complete topic coverage."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Successful emptiness and failed access have different meanings. The coordinator cannot recover correctly when the difference is hidden."
+      },
+      {
+        "stem": "A worker has two valid sources before a third source denies access. What should it return?",
+        "options": [
+          "Nothing, because all partial work is invalid.",
+          "A fabricated third source to complete the report.",
+          "A successful result claiming every source was consulted.",
+          "The valid sources plus structured denial and coverage details."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "Useful partial evidence can be retained without concealing the unresolved source. Denied access does not invalidate unrelated successful reads."
+      },
+      {
+        "stem": "A write request times out after submission. What should be checked before repeating it?",
+        "options": [
+          "Whether an empty result looks cleaner.",
+          "Whether a new transaction ID can be generated faster.",
+          "Operation status or an idempotency mechanism.",
+          "Whether the model can phrase the request more confidently."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "A missing response does not prove that the server rejected the write. Blind repetition can duplicate its side effect."
+      }
+    ],
+    "principle": "Use explicit success/failure states with recovery context; do not encode every problem as missing data.",
+    "pitfall": "Suppressed errors can become false factual conclusions in downstream synthesis.",
+    "requirementNotes": {
+      "5.3-r1": "Include failure category, attempted query or operation, bounded recovery history, partial sources and feasible alternatives. This envelope lets the coordinator reason about the remaining task. A generic unavailable string forces it to guess whether to retry, clarify input or seek authorization.",
+      "5.3-r2": "Handle routine transient read failures locally within a budget, then propagate unresolved errors. Do not retry policy or permission restrictions blindly. For writes, establish status or idempotency before repetition because a timeout can occur after successful execution.",
+      "5.3-r3": "A successful empty result means the query completed and found no matches. An access error means the query could not establish whether matches exist. Keep these cases distinct in types and user-facing interpretation so the report does not convert an outage into a negative factual claim.",
+      "5.3-r4": "Annotate synthesis with the evidence that is supported and the coverage that remains missing. Preserve valid partial findings rather than either fabricating completeness or aborting the entire report. The coordinator owns the decision to pursue a targeted alternative or deliver a qualified result."
+    },
+    "sourceIds": [
+      "exam",
+      "tools"
+    ]
+  },
+  {
+    "id": "5.4",
+    "title": "Large-codebase context management",
+    "labId": "mcp",
+    "theory": "Large-codebase exploration is an evidence-management task. Reading more files is not the same as improving understanding. Begin with a concrete question, locate likely entry points through search, follow the relevant dependencies and record what the inspected code establishes. Generic statements about “typical architecture” are a warning when the task requires facts about this repository.\n\nDelegate verbose discovery using an explicit scope and return contract. A worker investigating authentication should return relevant files, symbols, call paths, revision identifiers, uncertainty and unanswered questions, not a transcript of every search result. Summarize the result before moving to the next exploration phase and provide that summary to any worker whose investigation depends on it. Named workers must receive their needed context explicitly; separate fork behavior is version-specific.\n\nPersist important findings in scratchpads and structured state rather than relying on a continually growing conversation. A recovery manifest identifies completed scopes, worker-state locations, repository version and pending investigations. When files change, invalidate affected observations and re-read them. Compaction can reduce verbose history, but it should preserve the current question, critical findings, constraints and next actions; stale evidence does not become current merely because it appears in a concise summary.",
+    "example": "An investigator must trace how a document URL reaches a fetch tool. A compact checkpoint could be:\n\n```json\n{\"repository_revision\":\"fixture-r2\",\"question\":\"where is URL allowlisting enforced?\",\"completed\":[{\"scope\":\"document loader\",\"state_file\":\"state/loader.json\",\"files\":[\"src/load.ts\",\"src/policy.ts\"]}],\"findings\":[{\"claim\":\"policy.ts rejects nonapproved hosts\",\"source\":\"src/policy.ts:22\",\"revision\":\"fixture-r2\"}],\"pending\":[\"trace callers through exported alias loadPublicDocument\"]}\n```\n\nIf `policy.ts` changes in revision r3, reload that file and its affected call path before asserting that the guard still exists. Reusing the checkpoint saves discovery work while its revision metadata prevents blind trust in obsolete observations.",
+    "tradeoffs": [
+      {
+        "choice": "Read entire repository upfront",
+        "benefit": "Provides broad raw input",
+        "cost": "Consumes context and can dilute the actual question"
+      },
+      {
+        "choice": "Scoped exploration with checkpoints",
+        "benefit": "Preserves relevant evidence and supports recovery",
+        "cost": "Needs structured return contracts and freshness tracking"
+      },
+      {
+        "choice": "Compact without persistent findings",
+        "benefit": "Reduces transcript size",
+        "cost": "Can discard exact symbols and unresolved dependencies"
+      }
+    ],
+    "pitfalls": [
+      "Do not answer a repository-specific question with an unverified typical pattern.",
+      "Do not resume after code changes while treating every old observation as current.",
+      "Do not keep only worker prose when a recovery manifest needs structured state."
+    ],
+    "exercise": [
+      "Search the MCP fixture for the document-loading entry point and exported aliases.",
+      "Trace the allowlist check to its caller and record file/line evidence.",
+      "Write a worker checkpoint and a coordinator manifest.",
+      "Modify the fixture revision marker, then identify which findings require re-analysis."
+    ],
+    "solution": "Locate the actual exported loader names and follow their imports rather than searching only one guessed function name. Record the guard’s location and the repository revision. Persist pending alias tracing in the manifest, then summarize current evidence before handing a dependent query to another worker. On the changed fixture, re-read policy.ts and relevant callers; retain unaffected findings but mark the changed guard observation stale until checked.",
+    "summary": "Explore toward a question, return evidence contracts and validate checkpoint freshness before reuse.",
+    "flow": [
+      "Locate entry points",
+      "Trace relevant dependencies",
+      "Persist evidence and pending scopes",
+      "Validate freshness on continuation"
+    ],
+    "checks": [
+      {
+        "stem": "An agent starts describing a repository’s “typical architecture” instead of previously inspected classes. What should this trigger?",
+        "options": [
+          "A conclusion that the repository has no architecture.",
+          "A check for context degradation and renewed evidence retrieval.",
+          "Automatic acceptance because the wording is fluent.",
+          "Deletion of every checkpoint."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Generic answers can indicate that relevant details have been lost. Re-anchor the investigation in current files and recorded evidence."
+      },
+      {
+        "stem": "What belongs in a coordinator recovery manifest?",
+        "options": [
+          "State-file locations, repository version, completed scopes and pending work.",
+          "Only a friendly opening message.",
+          "A guarantee that all old findings remain current.",
+          "Only the total token count."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Recovery needs execution and evidence state, including freshness. A greeting or token count cannot reconstruct the investigation."
+      },
+      {
+        "stem": "One analyzed policy file changes before resumption. What is the appropriate response?",
+        "options": [
+          "Trust the old summary because it is shorter.",
+          "Assume every other observation is necessarily false.",
+          "Avoid mentioning the change to the agent.",
+          "Re-read the affected file and dependent observations."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "Targeted invalidation preserves useful work while refreshing affected evidence. Neither blind trust nor indiscriminate deletion is justified."
+      }
+    ],
+    "principle": "Current file evidence and structured checkpoints make repository investigations recoverable.",
+    "pitfall": "A compact stale summary remains stale.",
+    "requirementNotes": {
+      "5.4-r1": "Watch for contradictory or generic answers replacing concrete class and file names. These are signs to re-anchor the conversation with current evidence. Fluency is not proof that the agent still retains the details discovered earlier in the session.",
+      "5.4-r2": "Give exploration workers a concrete question, bounded scope and structured output fields for findings, locations, uncertainty and gaps. This isolates verbose search work while keeping the coordinator informed. Unbounded transcripts transfer noise rather than a reusable understanding.",
+      "5.4-r3": "Persist key findings with file paths, symbol names and relevant revision information in scratchpads or structured records. Summarize one phase before beginning another, and explicitly pass those findings into dependent worker prompts. Otherwise separate investigations can repeat work or lose decisive context.",
+      "5.4-r4": "Use a coordinator manifest that points to worker exports and records completed and pending scopes. Recovery can then reconstruct the task from durable state. Include workspace/revision metadata so a resumed agent does not confuse an old success with proof about changed code.",
+      "5.4-r5": "Compact extended discovery transcripts only after preserving the current question, exact findings, constraints and next actions. Keep a way to retrieve supporting files again. A summary should reduce volume, not replace the freshness checks required when source code changes."
+    },
+    "sourceIds": [
+      "exam",
+      "memory",
+      "tools"
+    ]
+  },
+  {
+    "id": "5.5",
+    "title": "Human review and calibrated confidence",
+    "labId": "extraction",
+    "theory": "Confidence becomes useful only when compared with outcomes. A model can emit a number such as 0.97, but that number is not automatically a 97% probability of correctness. Build a labeled validation set, compare confidence bins with observed accuracy, and calibrate routing decisions at the field and document-type level. A good result for invoice IDs does not establish the same quality for tax fields on scanned documents.\n\nAggregate metrics can conceal weak segments. If most traffic is easy digital invoices, overall accuracy may remain high while a smaller group of handwritten or scanned documents performs badly. Segment evaluation by layout, source quality and field. Before reducing human review, ensure each relevant segment is sufficiently represented and assess the consequences of errors, not only the average number of correct fields.\n\nUse reviewer capacity deliberately. Route low-confidence, ambiguous or contradictory cases for attention, but retain stratified random sampling among apparently high-confidence outputs. That sampling estimates residual error and can reveal novel failures that a confidence threshold misses. Re-evaluate calibration after changes to prompts, document distribution, OCR or models. Automation scope is an evidence-based decision, not a one-time confidence cutoff.",
+    "example": "A synthetic validation fixture illustrates the danger of averaging:\n\n| High-confidence segment | Correct / checked | Observed accuracy |\n|---|---:|---:|\n| Digital invoice identifiers | 98 / 100 | 98% |\n| Scanned tax fields | 14 / 20 | 70% |\n| Combined | 112 / 120 | 93.3% |\n\nThe combined result does not justify removing review from scanned tax fields. Retain their review queue and calibrate their confidence separately. Sample some digital identifiers randomly even after they qualify for more automation, so changes in error rate remain detectable. These numbers are teaching fixtures, not a claim about a Claude model’s production accuracy.",
+    "tradeoffs": [
+      {
+        "choice": "One global confidence threshold",
+        "benefit": "Easy operational policy",
+        "cost": "Can hide weak fields and document segments"
+      },
+      {
+        "choice": "Segmented calibrated routing",
+        "benefit": "Matches automation to measured reliability",
+        "cost": "Needs labeled data and sufficient samples"
+      },
+      {
+        "choice": "Review only low-confidence items",
+        "benefit": "Concentrates attention on obvious uncertainty",
+        "cost": "Misses confidently wrong and novel errors"
+      }
+    ],
+    "pitfalls": [
+      "Do not treat model confidence as an observed correctness frequency.",
+      "Do not let a dominant easy document type hide a weak minority segment.",
+      "Do not stop sampling high-confidence output after a successful launch."
+    ],
+    "exercise": [
+      "Calculate aggregate and segment accuracies from the extraction fixture.",
+      "Bin confidence by field and document type, then compare it with labeled outcomes.",
+      "Choose which segments remain under human review and justify the evidence.",
+      "Design a stratified random audit sample that includes high-confidence output."
+    ],
+    "solution": "Keep scanned tax fields in review because the observed 70% segment accuracy is poor despite high model confidence. Evaluate digital identifiers separately and consider automation only under an appropriate measured risk policy. Maintain random audit coverage across document/field strata, including the apparently reliable group. Recompute the calibration after a model or OCR change instead of carrying the previous threshold forward automatically.",
+    "summary": "Calibrate confidence against labeled outcomes by segment, then monitor the outputs that automation accepts.",
+    "flow": [
+      "Label representative outcomes",
+      "Measure field and document segments",
+      "Route review by calibrated evidence",
+      "Audit accepted output for drift"
+    ],
+    "checks": [
+      {
+        "stem": "Overall extraction accuracy is high, but one document type performs poorly. What should guide its automation decision?",
+        "options": [
+          "The model’s most confident sentence.",
+          "The largest document type’s accuracy applied universally.",
+          "Its own measured field/document performance and risk.",
+          "Only the aggregate score from easier documents."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "Segment evaluation prevents dominant easy traffic from masking a weak subgroup."
+      },
+      {
+        "stem": "What turns a self-reported confidence number into a useful routing signal?",
+        "options": [
+          "Treating every number above 0.9 as a guarantee.",
+          "Comparison and calibration against labeled outcomes.",
+          "Displaying it with two more decimal places.",
+          "Repeating that the model is confident."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "Calibration measures how scores relate to actual correctness. More precision in formatting does not add evidence."
+      },
+      {
+        "stem": "Why sample high-confidence outputs after deployment?",
+        "options": [
+          "To estimate residual errors and discover confidently wrong or novel patterns.",
+          "To prove that every accepted output is correct.",
+          "To replace all low-confidence review.",
+          "To eliminate the need for labels."
+        ],
+        "correct": [
+          0
+        ],
+        "explanation": "Sampling monitors errors a threshold can miss. It provides an estimate, not universal proof, and still needs adjudicated labels."
+      }
+    ],
+    "principle": "Confidence is a score to calibrate, not a guarantee to trust.",
+    "pitfall": "An impressive aggregate accuracy can hide a dangerous failure segment.",
+    "requirementNotes": {
+      "5.5-r1": "Measure accuracy separately for fields and document types, with enough examples in each important segment. An overall average is weighted by traffic frequency and can hide a small but poorly performing group. Do not expand automation solely because the aggregate result looks strong.",
+      "5.5-r2": "Collect confidence scores alongside adjudicated labels and compare predicted confidence bins with observed correctness. Calibrate thresholds separately where field behavior differs. A model’s numerical certainty is not itself evidence that a claimed probability is accurate.",
+      "5.5-r3": "Prioritize limited reviewers toward ambiguous, contradictory or low-confidence records, considering the consequence of an error. Preserve the reason for routing so the policy can be evaluated. A universal confidence cutoff can waste capacity on low-risk cases while missing high-impact contradictions.",
+      "5.5-r4": "Randomly sample within high-confidence document/field strata to estimate continuing errors. Sampling only records already selected for review cannot tell you how accepted automation is performing. Random high-confidence audits are also a route to discovering new error patterns.",
+      "5.5-r5": "Re-evaluate segment performance before reducing review and after material prompt, OCR, model or data-distribution changes. Calibration is conditional on the evaluated environment. A threshold justified by last month’s digital invoices may not be justified by this month’s scanned receipts."
+    },
+    "sourceIds": [
+      "exam",
+      "structured"
+    ]
+  },
+  {
+    "id": "5.6",
+    "title": "Provenance and uncertain synthesis",
+    "labId": "research",
+    "theory": "A cited report is a chain of evidence transformations. Search finds a source, analysis extracts a claim, summarization compresses it and synthesis combines it with other findings. Attribution can disappear at any transition if the system keeps only fluent prose. Maintain structured claim-source relationships so downstream agents can preserve both the statement and the evidence that supports it.\n\nConflicting credible values should remain visible until the reason for disagreement is understood. Two reports may measure different populations, use different methods or describe different dates. Averaging the values can produce a number that neither source supports. Retain units, collection/publication dates, scope and relevant excerpts so the coordinator can decide whether the claims actually conflict or simply answer different questions.\n\nSynthesis should express uncertainty in its structure as well as wording. Separate well-supported findings from contested or incomplete ones, preserve methodological qualifiers and select a presentation suited to the evidence. Numeric comparisons often need a table; a technical investigation may need a structured list of mechanisms and limitations. Uniform prose can hide important distinctions just as surely as dropping a citation.",
+    "example": "Two synthetic research fixtures report different adoption values:\n\n```json\n{\"claim_id\":\"adoption-a\",\"value\":24,\"unit\":\"percent\",\"population\":\"surveyed teams\",\"collected_at\":\"2025-10\",\"source\":{\"document\":\"survey-a\",\"location\":\"table 2\"},\"method\":\"respondent survey\"}\n```\n\n```json\n{\"claim_id\":\"adoption-b\",\"value\":18,\"unit\":\"percent\",\"population\":\"all registered accounts\",\"collected_at\":\"2026-02\",\"source\":{\"document\":\"usage-b\",\"location\":\"section 4\"},\"method\":\"account telemetry\"}\n```\n\nThe report should not invent “21% adoption.” Present the two values with their different populations and dates. If the task needs one comparable estimate, the coordinator must obtain comparable evidence or state that the available sources do not support it.",
+    "tradeoffs": [
+      {
+        "choice": "Structured claim-source records",
+        "benefit": "Preserve attribution and qualifiers through multiple agents",
+        "cost": "Need stable IDs and downstream merge rules"
+      },
+      {
+        "choice": "Unqualified prose summaries",
+        "benefit": "Read naturally",
+        "cost": "Can erase method, date and source relationships"
+      },
+      {
+        "choice": "Averaging conflicting values",
+        "benefit": "Produces one convenient number",
+        "cost": "May manufacture a claim supported by no source"
+      }
+    ],
+    "pitfalls": [
+      "Do not keep citations in a separate unordered list with no link to claims.",
+      "Do not resolve credible disagreement by arbitrarily selecting the most convenient value.",
+      "Do not compare statistics without checking dates, population and measurement method."
+    ],
+    "exercise": [
+      "Extract both research fixtures into structured claim-source records.",
+      "Identify which differences concern date, population and method.",
+      "Write established findings separately from unresolved comparisons.",
+      "Build a numeric comparison table and retain the original locations for every value."
+    ],
+    "solution": "Keep both values as separate claims with their source locations, units, dates and populations. State that the available records describe different measurements and cannot justify one combined adoption figure. Route any requirement for a single comparable estimate back to the coordinator for targeted evidence gathering. Present the comparison as a table and explain the methodological difference in prose; preserve those qualifiers if another worker later summarizes the report.",
+    "summary": "Preserve claim-to-source relationships and explain disagreement instead of compressing it into false certainty.",
+    "flow": [
+      "Extract qualified claims",
+      "Preserve source mappings",
+      "Examine apparent conflicts",
+      "Synthesize with explicit uncertainty"
+    ],
+    "checks": [
+      {
+        "stem": "Two credible sources report different percentages for different populations. What should synthesis do?",
+        "options": [
+          "Average them into an unsupported single percentage.",
+          "Select the larger number because it is more interesting.",
+          "Delete all source metadata to simplify the report.",
+          "Retain both with population, method, date and source qualifiers."
+        ],
+        "correct": [
+          3
+        ],
+        "explanation": "The measurements may not be comparable. Preserving qualifiers lets the reader and coordinator interpret the disagreement."
+      },
+      {
+        "stem": "What must survive when a worker summarizes evidence for another agent?",
+        "options": [
+          "Only the most confident adjective in the original prose.",
+          "Only the number of documents searched.",
+          "The relationship between each claim and its supporting source/location.",
+          "Only an unordered list of URLs."
+        ],
+        "correct": [
+          2
+        ],
+        "explanation": "A bibliography without claim mappings cannot show which source supports which statement."
+      },
+      {
+        "stem": "Which presentation best preserves a comparison of amounts, dates and populations?",
+        "options": [
+          "An unsupported statement that all studies agree.",
+          "A labeled table with source references and an explanatory qualification.",
+          "One unqualified average in a headline.",
+          "A uniform paragraph that drops the dates."
+        ],
+        "correct": [
+          1
+        ],
+        "explanation": "A table exposes the dimensions of the comparison while prose can explain the remaining uncertainty."
+      }
+    ],
+    "principle": "Provenance is part of the evidence record, not decoration added after synthesis.",
+    "pitfall": "Compressing disagreement into one unsupported number manufactures certainty.",
+    "requirementNotes": {
+      "5.6-r1": "Assign stable claim IDs and preserve the source URL/document, location and relevant evidence with each statement. Downstream summaries should carry these relationships, not merely append a bibliography. Otherwise citations can remain visible while their actual support for particular claims is lost.",
+      "5.6-r2": "Retain competing credible values with explicit attribution rather than choosing a winner for narrative convenience. Determine whether units, population or method differ before calling the values contradictory. An average may be mathematically possible but evidentially unsupported.",
+      "5.6-r3": "Include collection dates and publication dates where they differ. A newer publication may describe older data, and two values from different periods can both be accurate. Temporal metadata prevents a change over time from being mislabeled as source unreliability.",
+      "5.6-r4": "Separate established findings from contested or incomplete interpretations and retain methodological qualifiers. This gives readers a usable account of uncertainty rather than a report that sounds uniformly certain. Compression must not upgrade a tentative source statement into an established fact.",
+      "5.6-r5": "Pass unresolved conflicts with their evidence to the coordinator for an explicit reconciliation decision or targeted follow-up. Analysis should finish with disagreement visible. Silent local reconciliation can prevent the coordinator from noticing that the final claim lacks comparable support.",
+      "5.6-r6": "Use tables for comparable numeric evidence and structured lists for technical mechanisms or caveats, adding prose where interpretation is needed. A single uniform format can hide units, dates and gaps. Presentation should preserve the distinctions that matter for the reader’s decision."
+    },
+    "sourceIds": [
+      "exam",
+      "agents"
+    ]
+  }
+]
