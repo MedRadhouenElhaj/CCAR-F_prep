@@ -627,6 +627,14 @@ try {
       }
       await goto("handbook/d4");
       assert((await page.locator(".hljs-attr").count()) > 0);
+      assert(
+        parseFloat(
+          await page
+            .locator("pre code")
+            .first()
+            .evaluate((el) => getComputedStyle(el).fontSize),
+        ) >= 14,
+      );
       await goto("practice");
       await page.locator("#start-practice").click();
       await page.locator("input[name=answer]").nth(1).check();
